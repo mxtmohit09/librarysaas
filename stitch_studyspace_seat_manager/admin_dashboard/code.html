@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LibSync Pro - Admin Console</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-block;
+            line-height: 1;
+            text-transform: none;
+            letter-spacing: normal;
+            word-wrap: normal;
+            white-space: nowrap;
+            direction: ltr;
+        }
+        body { font-family: 'Inter', sans-serif; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+          darkMode: "class",
+          theme: {
+            extend: {
+              "colors": {
+                      "tertiary": "#611e00",
+                      "surface-dim": "#d9dadb",
+                      "on-primary-fixed": "#001453",
+                      "surface-container-high": "#e7e8e9",
+                      "inverse-primary": "#b8c4ff",
+                      "on-primary-fixed-variant": "#173bab",
+                      "primary-fixed-dim": "#b8c4ff",
+                      "on-secondary-fixed": "#001a42",
+                      "surface-variant": "#e1e3e4",
+                      "on-error-container": "#93000a",
+                      "secondary-fixed": "#d8e2ff",
+                      "primary-fixed": "#dde1ff",
+                      "on-error": "#ffffff",
+                      "surface-container-highest": "#e1e3e4",
+                      "primary": "#00288e",
+                      "inverse-surface": "#2e3132",
+                      "surface": "#f8f9fa",
+                      "tertiary-fixed": "#ffdbce",
+                      "error": "#ba1a1a",
+                      "secondary-fixed-dim": "#adc6ff",
+                      "on-primary": "#ffffff",
+                      "on-secondary": "#ffffff",
+                      "error-container": "#ffdad6",
+                      "background": "#f8f9fa",
+                      "surface-tint": "#3755c3",
+                      "on-primary-container": "#a8b8ff",
+                      "surface-container": "#edeeef",
+                      "on-tertiary": "#ffffff",
+                      "tertiary-fixed-dim": "#ffb59a",
+                      "on-surface": "#191c1d",
+                      "on-secondary-container": "#fefcff",
+                      "surface-bright": "#f8f9fa",
+                      "primary-container": "#1e40af",
+                      "on-tertiary-fixed": "#380d00",
+                      "tertiary-container": "#872d00",
+                      "inverse-on-surface": "#f0f1f2",
+                      "on-secondary-fixed-variant": "#004395",
+                      "on-tertiary-fixed-variant": "#802a00",
+                      "outline-variant": "#c4c5d5",
+                      "secondary": "#0058be",
+                      "on-background": "#191c1d",
+                      "on-surface-variant": "#444653",
+                      "surface-container-low": "#f3f4f5",
+                      "outline": "#757684",
+                      "surface-container-lowest": "#ffffff",
+                      "on-tertiary-container": "#ffa583",
+                      "secondary-container": "#2170e4"
+              },
+              "borderRadius": {
+                      "DEFAULT": "0.125rem",
+                      "lg": "0.25rem",
+                      "xl": "0.5rem",
+                      "full": "0.75rem"
+              },
+              "spacing": {
+                      "sm": "8px",
+                      "xl": "40px",
+                      "lg": "24px",
+                      "xs": "4px",
+                      "unit": "4px",
+                      "grid-gutter": "12px",
+                      "md": "16px",
+                      "container-margin": "24px"
+              },
+              "fontFamily": {
+                      "display-lg": ["Inter"],
+                      "body-lg": ["Inter"],
+                      "headline-lg-mobile": ["Inter"],
+                      "headline-md": ["Inter"],
+                      "label-sm": ["Inter"],
+                      "body-md": ["Inter"],
+                      "headline-lg": ["Inter"],
+                      "label-md": ["Inter"]
+              },
+              "fontSize": {
+                      "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                      "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                      "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                      "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                      "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                      "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                      "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                      "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}]
+              }
+            },
+          },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface">
+<!-- TopAppBar Shell -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-lg h-16 bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-md">
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary" data-icon="account_balance">account_balance</span>
+<h1 class="text-headline-md font-headline-md font-bold text-primary dark:text-inverse-primary">LibSync Pro</h1>
+</div>
+<!-- Search Bar Integration -->
+<div class="hidden md:flex flex-1 max-w-xl mx-xl">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]" data-icon="search">search</span>
+<input class="w-full bg-surface-container border border-outline-variant rounded-xl py-2 pl-10 pr-4 font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-primary" placeholder="Search students, seats, or logs..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-md">
+<button class="p-2 rounded-full hover:bg-surface-container-high transition-colors">
+<span class="material-symbols-outlined" data-icon="analytics">analytics</span>
+</button>
+<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center text-on-primary-container font-bold text-label-md">
+                JD
+            </div>
+</div>
+</header>
+<!-- NavigationDrawer Shell -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-0 h-full z-40 h-screen w-72 rounded-r-xl bg-surface-container-low dark:bg-surface-dim border-r border-outline-variant transition-transform duration-300 ease-in-out pt-20">
+<div class="px-lg mb-lg">
+<h2 class="text-headline-sm font-headline-sm text-primary">Admin Console</h2>
+</div>
+<nav class="flex flex-col gap-1">
+<!-- Active Tab: Dashboard -->
+<a class="flex items-center gap-md py-3 px-4 bg-secondary-container text-on-secondary-container rounded-full mx-2 font-bold transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-label-md font-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant mx-2 hover:bg-surface-container-highest rounded-full transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="event_seat">event_seat</span>
+<span class="text-label-md font-label-md">Seat Map</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant mx-2 hover:bg-surface-container-highest rounded-full transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="text-label-md font-label-md">Students</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant mx-2 hover:bg-surface-container-highest rounded-full transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="text-label-md font-label-md">Fees</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant mx-2 hover:bg-surface-container-highest rounded-full transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span class="text-label-md font-label-md">Logs</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant mx-2 hover:bg-surface-container-highest rounded-full transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-label-md font-label-md">Settings</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content Canvas -->
+<main class="lg:ml-72 pt-20 px-lg pb-24 md:pb-8 bg-background min-h-screen">
+<!-- Header Section -->
+<div class="mb-lg flex flex-col md:flex-row md:items-end justify-between gap-md">
+<div>
+<h2 class="font-headline-lg text-headline-lg text-on-surface">Dashboard Overview</h2>
+<p class="font-body-md text-body-md text-on-surface-variant">Real-time status of central library facilities.</p>
+</div>
+<div class="flex gap-sm">
+<button class="bg-primary text-on-primary px-lg py-sm rounded-xl font-label-md flex items-center gap-xs shadow-sm hover:opacity-90 active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[18px]" data-icon="add">add</span>
+                    New Entry
+                </button>
+</div>
+</div>
+<!-- Bento Grid Layout for Stats -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-grid-gutter mb-lg">
+<!-- Key Stat: Occupancy (Featured) -->
+<div class="md:col-span-2 lg:col-span-2 bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center justify-between">
+<div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Current Occupancy</span>
+<div class="mt-xs">
+<span class="font-display-lg text-display-lg text-primary">128</span>
+<span class="font-headline-md text-headline-md text-on-surface-variant">/ 250</span>
+</div>
+<div class="mt-md flex items-center gap-xs text-secondary font-label-md">
+<span class="material-symbols-outlined" data-icon="trending_up">trending_up</span>
+                        12% increase from yesterday
+                    </div>
+</div>
+<!-- Progress Ring -->
+<div class="relative w-28 h-28">
+<svg class="w-full h-full transform -rotate-90">
+<circle class="text-surface-container-high" cx="56" cy="56" fill="transparent" r="48" stroke="currentColor" stroke-width="12"></circle>
+<circle class="text-primary transition-all duration-1000 ease-out" cx="56" cy="56" fill="transparent" r="48" stroke="currentColor" stroke-dasharray="301.6" stroke-dashoffset="147.8" stroke-width="12"></circle>
+</svg>
+<div class="absolute inset-0 flex items-center justify-center font-headline-md text-on-surface">51%</div>
+</div>
+</div>
+<!-- Total Registered -->
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Total Registered</span>
+<span class="material-symbols-outlined text-primary" data-icon="group">group</span>
+</div>
+<div class="mt-md">
+<span class="font-headline-lg text-headline-lg">1,402</span>
+<p class="text-label-sm text-on-surface-variant mt-xs">+4 today</p>
+</div>
+</div>
+<!-- Available Seats -->
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Available Seats</span>
+<span class="material-symbols-outlined text-secondary" data-icon="event_available">event_available</span>
+</div>
+<div class="mt-md">
+<span class="font-headline-lg text-headline-lg">114</span>
+<p class="text-label-sm text-on-surface-variant mt-xs">Floor 1, 2, &amp; 3</p>
+</div>
+</div>
+<!-- Fees Due -->
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Fees Due</span>
+<span class="material-symbols-outlined text-tertiary-container" data-icon="payments">payments</span>
+</div>
+<div class="mt-md">
+<span class="font-headline-lg text-headline-lg">$2,140</span>
+<p class="text-label-sm text-error mt-xs">14 Overdue</p>
+</div>
+</div>
+<!-- Expiring This Week -->
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Expiring Subscriptions</span>
+<span class="material-symbols-outlined text-error" data-icon="notifications_active">notifications_active</span>
+</div>
+<div class="mt-md">
+<span class="font-headline-lg text-headline-lg">23</span>
+<p class="text-label-sm text-on-surface-variant mt-xs">Ends within 7 days</p>
+</div>
+</div>
+<!-- Blocked Seats -->
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex flex-col justify-between">
+<div class="flex justify-between items-start">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Maintenance</span>
+<span class="material-symbols-outlined text-outline" data-icon="build">build</span>
+</div>
+<div class="mt-md">
+<span class="font-headline-lg text-headline-lg">8</span>
+<p class="text-label-sm text-on-surface-variant mt-xs">Under repair</p>
+</div>
+</div>
+<!-- Live Status Visualization Card -->
+<div class="md:col-span-2 bg-primary-container text-on-primary-container p-lg rounded-xl relative overflow-hidden flex flex-col justify-between group">
+<div class="z-10">
+<h3 class="font-headline-md text-headline-md mb-xs">Library Map Status</h3>
+<p class="font-body-md text-body-md opacity-80">Quickly identify peak hour trends and active zones across the facility.</p>
+</div>
+<div class="z-10 mt-lg">
+<button class="bg-white text-primary font-label-md px-lg py-sm rounded-full transition-transform active:scale-95">View Floor Plan</button>
+</div>
+<!-- Abstract Design Background -->
+<div class="absolute -right-10 -bottom-10 w-48 h-48 bg-white/10 rounded-full blur-3xl group-hover:scale-125 transition-transform"></div>
+</div>
+</div>
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-grid-gutter">
+<!-- Activity Feed -->
+<div class="lg:col-span-2 bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col h-[500px]">
+<div class="p-lg border-b border-outline-variant flex justify-between items-center">
+<h3 class="font-headline-md text-headline-md">Live Activity Feed</h3>
+<div class="flex gap-sm">
+<span class="inline-flex items-center px-sm py-xs rounded-full bg-green-100 text-green-800 text-[10px] font-bold uppercase tracking-wider">Live</span>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-md space-y-md">
+<!-- Activity Item 1 -->
+<div class="flex items-center gap-md p-md hover:bg-surface-container transition-colors rounded-lg">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-primary" data-icon="login">login</span>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-on-surface">Rahul Sharma <span class="font-normal text-on-surface-variant">checked into</span> Seat A-12</p>
+<p class="text-label-sm text-on-surface-variant">Just now</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-on-surface-variant">Floor 1</span>
+</div>
+</div>
+<!-- Activity Item 2 -->
+<div class="flex items-center gap-md p-md hover:bg-surface-container transition-colors rounded-lg">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-tertiary" data-icon="logout">logout</span>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-on-surface">Sneha Kapur <span class="font-normal text-on-surface-variant">vacated</span> Seat C-04</p>
+<p class="text-label-sm text-on-surface-variant">2 minutes ago</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-on-surface-variant">Floor 3</span>
+</div>
+</div>
+<!-- Activity Item 3 -->
+<div class="flex items-center gap-md p-md hover:bg-surface-container transition-colors rounded-lg">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-primary" data-icon="login">login</span>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-on-surface">David Miller <span class="font-normal text-on-surface-variant">checked into</span> Seat B-21</p>
+<p class="text-label-sm text-on-surface-variant">10 minutes ago</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-on-surface-variant">Floor 2</span>
+</div>
+</div>
+<!-- Activity Item 4 -->
+<div class="flex items-center gap-md p-md hover:bg-surface-container transition-colors rounded-lg">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-error" data-icon="error">error</span>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-on-surface">System Alert: <span class="font-normal text-on-surface-variant">Overstay detected</span> - Seat D-15</p>
+<p class="text-label-sm text-on-surface-variant">15 minutes ago</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-on-surface-variant">Action Req.</span>
+</div>
+</div>
+<!-- Activity Item 5 -->
+<div class="flex items-center gap-md p-md hover:bg-surface-container transition-colors rounded-lg">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center">
+<span class="material-symbols-outlined text-secondary" data-icon="payments">payments</span>
+</div>
+<div class="flex-1">
+<p class="font-label-md text-on-surface">Aanya V. <span class="font-normal text-on-surface-variant">paid monthly fee</span></p>
+<p class="text-label-sm text-on-surface-variant">22 minutes ago</p>
+</div>
+<div class="text-right">
+<span class="font-label-sm text-secondary font-bold">$45.00</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Featured Student / Insight Card -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden flex flex-col">
+<div class="relative h-48">
+<img alt="Academic Library" class="w-full h-full object-cover" data-alt="A high-angle view of a modern academic library study space featuring rows of clean white desks, ergonomic navy blue chairs, and warm ambient lighting. The atmosphere is quiet, professional, and focused, with large glass windows showing a hint of a collegiate campus in the distance. The overall design is minimalist and technologically integrated." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBE4cGla9PIZlW2_Z4exbuJjxaPDqjkMdDOF0CbnjyX8KWY5c7Sd_aiq5Fun_-vP2lGveht5Atx-KLdinF5xZAJBRBFd6Vk0vUrVhfG2gx3vqG_PsH6HB39Reu0qRK6fmo-YCERlPDWuPZNIw4DkUnL0WNxhOsTyJfa8cS-NlevWtIiBE-8SQqKGqak6ug7KqEbzaHA2uU-eJzLWVD9qgrGyv8N5VICeJwEa9Lfpq97Zk-r7zJ1Je8hF_D_cxiQzH2cNO7HhSje3REV"/>
+<div class="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-lg">
+<h4 class="text-white font-headline-md">Peak Usage Insight</h4>
+</div>
+</div>
+<div class="p-lg flex-1">
+<p class="font-body-md text-on-surface-variant mb-md">Mondays between 2 PM and 5 PM show the highest demand for the Quiet Zone (Floor 2). Recommended action: Prioritize maintenance during morning hours.</p>
+<div class="mt-lg pt-lg border-t border-outline-variant">
+<div class="flex items-center justify-between mb-sm">
+<span class="text-label-md">Average Session Time</span>
+<span class="font-bold">4.2 hrs</span>
+</div>
+<div class="w-full bg-surface-container-high h-2 rounded-full overflow-hidden">
+<div class="bg-primary h-full w-[85%]"></div>
+</div>
+</div>
+</div>
+<div class="p-md bg-surface-container">
+<button class="w-full text-center text-primary font-label-md py-sm hover:underline">Download Report</button>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar for Mobile -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface dark:bg-inverse-surface border-t border-outline-variant shadow-lg rounded-t-full">
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-5 py-1 active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-label-sm font-label-sm-mobile">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="text-label-sm font-label-sm-mobile">Alerts</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="text-label-sm font-label-sm-mobile">Profile</span>
+</a>
+</nav>
+<script>
+        // Simple micro-interaction for the progress circle animation on load
+        window.addEventListener('DOMContentLoaded', () => {
+            const circle = document.querySelector('circle[stroke-dasharray]');
+            if(circle) {
+                // Simulate an initial animation
+                circle.style.strokeDashoffset = '301.6';
+                setTimeout(() => {
+                    circle.style.strokeDashoffset = '147.8';
+                }, 500);
+            }
+        });
+    </script>
+</body></html>

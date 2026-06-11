@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LibSync Pro | Student Profile</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "tertiary": "#611e00",
+                        "surface-dim": "#d9dadb",
+                        "on-primary-fixed": "#001453",
+                        "surface-container-high": "#e7e8e9",
+                        "inverse-primary": "#b8c4ff",
+                        "on-primary-fixed-variant": "#173bab",
+                        "primary-fixed-dim": "#b8c4ff",
+                        "on-secondary-fixed": "#001a42",
+                        "surface-variant": "#e1e3e4",
+                        "on-error-container": "#93000a",
+                        "secondary-fixed": "#d8e2ff",
+                        "primary-fixed": "#dde1ff",
+                        "on-error": "#ffffff",
+                        "surface-container-highest": "#e1e3e4",
+                        "primary": "#00288e",
+                        "inverse-surface": "#2e3132",
+                        "surface": "#f8f9fa",
+                        "tertiary-fixed": "#ffdbce",
+                        "error": "#ba1a1a",
+                        "secondary-fixed-dim": "#adc6ff",
+                        "on-primary": "#ffffff",
+                        "on-secondary": "#ffffff",
+                        "error-container": "#ffdad6",
+                        "background": "#f8f9fa",
+                        "surface-tint": "#3755c3",
+                        "on-primary-container": "#a8b8ff",
+                        "surface-container": "#edeeef",
+                        "on-tertiary": "#ffffff",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "on-surface": "#191c1d",
+                        "on-secondary-container": "#fefcff",
+                        "surface-bright": "#f8f9fa",
+                        "primary-container": "#1e40af",
+                        "on-tertiary-fixed": "#380d00",
+                        "tertiary-container": "#872d00",
+                        "inverse-on-surface": "#f0f1f2",
+                        "on-secondary-fixed-variant": "#004395",
+                        "on-tertiary-fixed-variant": "#802a00",
+                        "outline-variant": "#c4c5d5",
+                        "secondary": "#0058be",
+                        "on-background": "#191c1d",
+                        "on-surface-variant": "#444653",
+                        "surface-container-low": "#f3f4f5",
+                        "outline": "#757684",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary-container": "#ffa583",
+                        "secondary-container": "#2170e4"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "sm": "8px",
+                        "xl": "40px",
+                        "lg": "24px",
+                        "xs": "4px",
+                        "unit": "4px",
+                        "grid-gutter": "12px",
+                        "md": "16px",
+                        "container-margin": "24px"
+                    },
+                    "fontFamily": {
+                        "display-lg": ["Inter"],
+                        "body-lg": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "body-md": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "label-md": ["Inter"]
+                    },
+                    "fontSize": {
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            display: inline-block;
+            vertical-align: middle;
+        }
+        .seat-glow {
+            box-shadow: 0px 4px 12px rgba(30, 64, 175, 0.08);
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface font-body-md">
+<!-- Top AppBar (JSON Derived) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-lg h-16 bg-surface dark:bg-inverse-surface border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary dark:text-inverse-primary" data-icon="account_balance">account_balance</span>
+<span class="text-headline-md font-headline-md font-bold text-primary dark:text-inverse-primary">LibSync Pro</span>
+</div>
+<button class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-surface-container-high transition-colors active:scale-95">
+<span class="material-symbols-outlined text-on-surface-variant" data-icon="analytics">analytics</span>
+</button>
+</header>
+<!-- Main Content Canvas -->
+<main class="pt-20 pb-24 px-container-margin max-w-2xl mx-auto space-y-lg">
+<!-- User Info Section -->
+<section class="flex flex-col items-center py-md text-center">
+<div class="relative group">
+<img class="w-32 h-32 rounded-full border-4 border-surface-container object-cover shadow-sm transition-transform group-hover:scale-105" data-alt="A professional headshot of a young male student in a library setting, with soft natural light catching his features. He wears a smart-casual navy blue sweater. The background is a blur of book-filled mahogany shelves and warm ambient lighting, maintaining a clean, academic, and modern corporate aesthetic consistent with the LibSync Pro brand." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDhsmHZMySKqS3ricQKzMQUwDtYZS47F6y8JqtN7jVT9L1xmeEO57eN8kn6YzHraOQY7q8MVzYEeyEshOxB3SJtO9FOqGXnbZRn0L2u8W4nvbwOj0YEPEwtFg4bXjd6ZfNl1DYu5nSyfHginNiVBmxQR4uJh109kZmFTQHZ-GvM4GUVavG6CXuH4ErccmCqWpg4bFKdfLlg69J32r-0Dnc7oXtztIqyuvHvNYqKtK5Rqcqir7WperbvTxKzHHf2yOS-jv72CIEPpZmz"/>
+<div class="absolute bottom-1 right-1 bg-primary text-on-primary w-8 h-8 rounded-full flex items-center justify-center border-2 border-surface">
+<span class="material-symbols-outlined text-[18px]" data-icon="edit">edit</span>
+</div>
+</div>
+<h1 class="mt-md font-headline-lg-mobile text-headline-lg-mobile text-on-surface">Arjun Vardhan</h1>
+<p class="font-label-md text-label-md text-on-surface-variant flex items-center justify-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="call">call</span>
+                +91 98765 43210
+            </p>
+</section>
+<!-- Current Status Card (Primary Action) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-lg seat-glow">
+<div class="flex justify-between items-start mb-md">
+<div>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Active Session</span>
+<h2 class="font-headline-md text-headline-md text-on-surface mt-xs">Current Seat: <span class="text-primary">A12</span></h2>
+</div>
+<div class="flex items-center gap-sm px-sm py-xs bg-success/10 bg-green-50 rounded-full border border-green-200">
+<div class="w-2 h-2 rounded-full bg-green-600 animate-pulse"></div>
+<span class="text-label-sm font-label-sm text-green-700">Occupied</span>
+</div>
+</div>
+<div class="bg-surface-container p-md rounded-lg flex items-center gap-md mb-lg">
+<div class="bg-primary-container/20 p-sm rounded-lg">
+<span class="material-symbols-outlined text-primary" data-icon="event_seat">event_seat</span>
+</div>
+<div>
+<p class="font-label-md text-label-md text-on-surface">Floor 2, Reading Room A</p>
+<p class="text-[12px] text-on-surface-variant">Since 09:15 AM today</p>
+</div>
+</div>
+<button class="w-full bg-primary text-on-primary py-md rounded-lg font-label-md flex items-center justify-center gap-sm hover:opacity-90 active:scale-[0.98] transition-all">
+<span class="material-symbols-outlined" data-icon="logout">logout</span>
+                Check Out
+            </button>
+</section>
+<!-- Membership & Fee Card -->
+<section class="bg-surface-container-low border border-outline-variant rounded-xl overflow-hidden">
+<div class="p-lg">
+<div class="flex items-center justify-between mb-lg">
+<h3 class="font-headline-sm text-headline-sm text-on-surface">Pro Membership</h3>
+<span class="bg-secondary-container text-on-secondary-container px-sm py-xs rounded-full font-label-sm text-label-sm flex items-center gap-xs">
+<span class="material-symbols-outlined text-[16px]" data-icon="verified" style="font-variation-settings: 'FILL' 1;">verified</span>
+                        Paid
+                    </span>
+</div>
+<div class="grid grid-cols-2 gap-md">
+<div class="bg-surface p-md rounded-lg border border-outline-variant/30">
+<p class="text-label-sm font-label-sm text-on-surface-variant mb-xs">Expires On</p>
+<p class="font-headline-sm text-headline-sm text-on-surface">24 Oct 2024</p>
+</div>
+<div class="bg-surface p-md rounded-lg border border-outline-variant/30">
+<p class="text-label-sm font-label-sm text-on-surface-variant mb-xs">Remaining</p>
+<p class="font-headline-sm text-headline-sm text-tertiary-container">12 Days</p>
+</div>
+</div>
+</div>
+<div class="bg-surface-container-high px-lg py-sm flex justify-between items-center">
+<span class="text-[12px] text-on-surface-variant">Auto-renewal: Disabled</span>
+<button class="text-primary font-label-md text-label-md hover:underline transition-all">Renew Now</button>
+</div>
+</section>
+<!-- Quick Actions Grid -->
+<div class="grid grid-cols-2 gap-md">
+<button class="bg-surface border border-outline-variant p-lg rounded-xl flex flex-col gap-sm items-start hover:bg-surface-container transition-colors active:scale-95 group">
+<div class="p-sm bg-green-100 rounded-lg group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-green-700" data-icon="chat">chat</span>
+</div>
+<div class="text-left">
+<p class="font-label-md text-label-md text-on-surface">WhatsApp Help</p>
+<p class="text-[12px] text-on-surface-variant">Contact Admin</p>
+</div>
+</button>
+<button class="bg-surface border border-outline-variant p-lg rounded-xl flex flex-col gap-sm items-start hover:bg-surface-container transition-colors active:scale-95 group">
+<div class="p-sm bg-primary-container/20 rounded-lg group-hover:scale-110 transition-transform">
+<span class="material-symbols-outlined text-primary" data-icon="history">history</span>
+</div>
+<div class="text-left">
+<p class="font-label-md text-label-md text-on-surface">Attendance</p>
+<p class="text-[12px] text-on-surface-variant">View History</p>
+</div>
+</button>
+</div>
+<!-- System Message / Info -->
+<div class="flex items-center gap-sm p-md bg-tertiary-fixed text-on-tertiary-fixed-variant rounded-lg border border-tertiary-container/20">
+<span class="material-symbols-outlined" data-icon="info">info</span>
+<p class="text-label-sm font-label-sm">Please remember to clear your desk before checking out.</p>
+</div>
+</main>
+<!-- Bottom Navigation Bar (JSON Derived) -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface dark:bg-inverse-surface border-t border-outline-variant shadow-lg rounded-t-full h-16">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-full w-16 h-12 transition-all active:scale-90" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-label-sm font-label-sm-mobile">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container rounded-full w-16 h-12 transition-all active:scale-90" href="#">
+<div class="relative">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="absolute top-0 right-0 w-2 h-2 bg-error rounded-full border border-surface"></span>
+</div>
+<span class="text-label-sm font-label-sm-mobile">Alerts</span>
+</a>
+<!-- Active Tab: Profile -->
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-5 py-1 active:scale-90 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="person" style="font-variation-settings: 'FILL' 1;">person</span>
+<span class="text-label-sm font-label-sm-mobile">Profile</span>
+</a>
+</nav>
+<!-- FAB Suppression: On Profile screen, we suppress the FAB as per instructions -->
+<script>
+        // Micro-interactions for check-out flow simulation
+        const checkOutBtn = document.querySelector('button.bg-primary');
+        if (checkOutBtn) {
+            checkOutBtn.addEventListener('click', () => {
+                const confirmed = confirm('Are you sure you want to check out from seat A12?');
+                if (confirmed) {
+                    checkOutBtn.innerHTML = `
+                        <span class="material-symbols-outlined animate-spin" data-icon="sync">sync</span>
+                        Processing...
+                    `;
+                    setTimeout(() => {
+                        window.location.reload(); // Refresh to simulate state change
+                    }, 1000);
+                }
+            });
+        }
+    </script>
+</body></html>

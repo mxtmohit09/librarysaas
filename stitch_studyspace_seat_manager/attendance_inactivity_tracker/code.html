@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Attendance &amp; Inactivity | LibSync Pro</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "on-tertiary": "#ffffff",
+                    "surface": "#f8f9fa",
+                    "outline": "#757684",
+                    "secondary": "#0058be",
+                    "inverse-on-surface": "#f0f1f2",
+                    "tertiary": "#611e00",
+                    "surface-bright": "#f8f9fa",
+                    "on-secondary": "#ffffff",
+                    "surface-container-highest": "#e1e3e4",
+                    "on-secondary-container": "#fefcff",
+                    "surface-tint": "#3755c3",
+                    "on-tertiary-fixed": "#380d00",
+                    "on-tertiary-container": "#ffa583",
+                    "on-secondary-fixed-variant": "#004395",
+                    "on-error-container": "#93000a",
+                    "surface-container-lowest": "#ffffff",
+                    "error": "#ba1a1a",
+                    "outline-variant": "#c4c5d5",
+                    "tertiary-fixed": "#ffdbce",
+                    "surface-container": "#edeeef",
+                    "on-tertiary-fixed-variant": "#802a00",
+                    "secondary-container": "#2170e4",
+                    "on-surface-variant": "#444653",
+                    "on-primary-fixed": "#001453",
+                    "secondary-fixed-dim": "#adc6ff",
+                    "on-error": "#ffffff",
+                    "inverse-surface": "#2e3132",
+                    "primary": "#00288e",
+                    "error-container": "#ffdad6",
+                    "on-surface": "#191c1d",
+                    "tertiary-container": "#872d00",
+                    "secondary-fixed": "#d8e2ff",
+                    "surface-container-low": "#f3f4f5",
+                    "on-primary-container": "#a8b8ff",
+                    "surface-dim": "#d9dadb",
+                    "inverse-primary": "#b8c4ff",
+                    "on-secondary-fixed": "#001a42",
+                    "on-primary": "#ffffff",
+                    "primary-container": "#1e40af",
+                    "surface-variant": "#e1e3e4",
+                    "primary-fixed-dim": "#b8c4ff",
+                    "on-primary-fixed-variant": "#173bab",
+                    "background": "#f8f9fa",
+                    "surface-container-high": "#e7e8e9",
+                    "on-background": "#191c1d",
+                    "tertiary-fixed-dim": "#ffb59a",
+                    "primary-fixed": "#dde1ff"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "spacing": {
+                    "md": "16px",
+                    "grid-gutter": "12px",
+                    "xl": "40px",
+                    "sm": "8px",
+                    "container-margin": "24px",
+                    "xs": "4px",
+                    "unit": "4px",
+                    "lg": "24px"
+            },
+            "fontFamily": {
+                    "headline-md": ["Inter"],
+                    "label-md": ["Inter"],
+                    "headline-lg": ["Inter"],
+                    "label-sm": ["Inter"],
+                    "headline-lg-mobile": ["Inter"],
+                    "body-lg": ["Inter"],
+                    "display-lg": ["Inter"],
+                    "body-md": ["Inter"]
+            },
+            "fontSize": {
+                    "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                    "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                    "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                    "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                    "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                    "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}],
+                    "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                    "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Inter', sans-serif; }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 10px; }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background min-h-screen">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-lg h-16 bg-surface border-b border-outline-variant">
+<div class="flex items-center gap-md">
+<span class="material-symbols-outlined text-primary text-headline-md" data-icon="account_balance">account_balance</span>
+<h1 class="text-headline-md font-bold text-primary">LibSync Pro</h1>
+</div>
+<div class="flex items-center gap-md">
+<button class="material-symbols-outlined text-on-surface-variant hover:bg-surface-container-high p-2 rounded-full transition-colors" data-icon="analytics">analytics</button>
+<div class="h-8 w-8 rounded-full bg-primary-fixed flex items-center justify-center">
+<span class="text-on-primary-fixed text-label-sm">JD</span>
+</div>
+</div>
+</header>
+<!-- NavigationDrawer (Desktop) -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-16 h-[calc(100vh-64px)] z-40 bg-surface-container-low border-r border-outline-variant w-72">
+<div class="p-lg">
+<h2 class="text-headline-sm font-headline-sm text-primary mb-md">Admin Console</h2>
+<nav class="space-y-1">
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant hover:bg-surface-container-high rounded-full mx-2 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="text-label-md font-label-md">Dashboard</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant hover:bg-surface-container-high rounded-full mx-2 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="event_seat">event_seat</span>
+<span class="text-label-md font-label-md">Seat Map</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant hover:bg-surface-container-high rounded-full mx-2 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span class="text-label-md font-label-md">Students</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 bg-secondary-container text-on-secondary-container rounded-full mx-2 font-bold transition-all shadow-sm" href="#">
+<span class="material-symbols-outlined" data-icon="history">history</span>
+<span class="text-label-md font-label-md">Logs</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant hover:bg-surface-container-high rounded-full mx-2 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="text-label-md font-label-md">Fees</span>
+</a>
+<a class="flex items-center gap-md py-3 px-4 text-on-surface-variant hover:bg-surface-container-high rounded-full mx-2 transition-all" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="text-label-md font-label-md">Settings</span>
+</a>
+</nav>
+</div>
+</aside>
+<!-- Main Content Canvas -->
+<main class="lg:ml-72 pt-24 pb-20 lg:pb-8 px-md lg:px-xl max-w-7xl mx-auto">
+<!-- Header & Tabs -->
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-md mb-lg">
+<div>
+<h2 class="text-headline-lg font-headline-lg text-on-surface">Attendance &amp; Inactivity</h2>
+<p class="text-body-md text-on-surface-variant mt-1">Monitor library utilization and manage inactive student assignments.</p>
+</div>
+<div class="bg-surface-container p-1 rounded-xl flex">
+<button class="px-lg py-2 rounded-lg text-label-md font-bold bg-surface-container-lowest text-primary shadow-sm transition-all" id="btn-inactive" onclick="switchTab('inactive')">Inactive Students</button>
+<button class="px-lg py-2 rounded-lg text-label-md font-medium text-on-surface-variant hover:text-on-surface transition-all" id="btn-daily" onclick="switchTab('daily')">Daily Attendance</button>
+</div>
+</div>
+<!-- Summary Bento Grid -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-md mb-lg">
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center gap-md transition-all hover:border-primary">
+<div class="h-14 w-14 rounded-full bg-primary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined text-primary text-[32px]" data-icon="person_check">person_check</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant uppercase tracking-wider">Total Present Today</p>
+<p class="text-headline-md font-bold text-on-surface">142 <span class="text-label-md font-normal text-secondary ml-1">/ 200</span></p>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center gap-md transition-all hover:border-primary">
+<div class="h-14 w-14 rounded-full bg-secondary-fixed flex items-center justify-center">
+<span class="material-symbols-outlined text-secondary text-[32px]" data-icon="query_stats">query_stats</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant uppercase tracking-wider">Avg. Daily (Week)</p>
+<p class="text-headline-md font-bold text-on-surface">128.5</p>
+</div>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant p-lg rounded-xl flex items-center gap-md transition-all hover:border-error">
+<div class="h-14 w-14 rounded-full bg-error-container flex items-center justify-center">
+<span class="material-symbols-outlined text-error text-[32px]" data-icon="person_off">person_off</span>
+</div>
+<div>
+<p class="text-label-sm text-on-surface-variant uppercase tracking-wider">Inactive (2+ Days)</p>
+<p class="text-headline-md font-bold text-error">24</p>
+</div>
+</div>
+</div>
+<!-- Search & Filter Bar -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-md mb-md flex flex-col md:flex-row gap-md items-center shadow-sm">
+<div class="relative flex-grow w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant" data-icon="search">search</span>
+<input class="w-full bg-surface border-none rounded-lg pl-10 pr-4 py-3 text-body-md focus:ring-2 focus:ring-primary outline-none transition-all" placeholder="Search by student name, ID or seat number..." type="text"/>
+</div>
+<div class="flex gap-sm w-full md:w-auto">
+<button class="flex items-center gap-xs px-md py-3 bg-surface border border-outline-variant rounded-lg text-label-md font-medium text-on-surface-variant hover:bg-surface-container transition-all flex-grow md:flex-grow-0">
+<span class="material-symbols-outlined text-[20px]" data-icon="filter_list">filter_list</span>
+                    Filter
+                </button>
+<button class="flex items-center gap-xs px-md py-3 bg-primary text-white rounded-lg text-label-md font-medium hover:bg-primary-container transition-all flex-grow md:flex-grow-0 shadow-md active:scale-95">
+<span class="material-symbols-outlined text-[20px]" data-icon="download">download</span>
+                    Export
+                </button>
+</div>
+</div>
+<!-- Main Inactive Students List -->
+<div class="space-y-sm" id="content-container">
+<!-- Student Row 1 -->
+<div class="group bg-surface-container-lowest border border-outline-variant rounded-xl p-md flex flex-col md:flex-row md:items-center justify-between gap-md transition-all hover:shadow-md hover:border-primary/30">
+<div class="flex items-center gap-md">
+<div class="relative h-12 w-12 rounded-lg overflow-hidden flex-shrink-0 border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="A clean, professional headshot of a student in a minimalist setting with soft, natural lighting. The student has a focused and studious expression, fitting a library admin dashboard. The overall aesthetic is bright and corporate with high-key lighting and a neutral grey background." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBkeHZkB7EFVDHHWrx67odeCR-YoeRpDvPYo4228-yuvZnSTKoQzd0OniHyqyHCOciiwIM2SUOvhwd66sgpsLEnj5YDqERlGozj9uJ-EEpZPFK2Mdef1L0tXw85h-cACN2jJqWzjOq9o5hKTf9Igmy-VTGOE87ELaB00NR1CAxvHdhWCQb4TmTp7-Pqe1fM2yCwAuzEFsVtkzhI9tsnCorA5DWhQcD2P7GrF_sSMalV3ilEgFhWr-AGkPgoQjxzqA44DMn9U_G9LMt3"/>
+<div class="absolute bottom-0 right-0 h-3 w-3 bg-error border-2 border-white rounded-full"></div>
+</div>
+<div>
+<h3 class="text-body-lg font-bold text-on-surface leading-tight">Alex Rivera</h3>
+<p class="text-label-sm text-on-surface-variant uppercase">ID: #STU-92841 • <span class="font-bold text-primary">SEAT 42A</span></p>
+</div>
+</div>
+<div class="flex flex-col md:items-center">
+<span class="bg-error-container text-error text-label-sm px-3 py-1 rounded-full font-bold inline-block w-fit">Inactive 4 Days</span>
+<p class="text-label-sm text-on-surface-variant mt-1">Last seen: Oct 20, 10:24 AM</p>
+</div>
+<div class="flex items-center gap-sm">
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 bg-secondary text-white rounded-lg text-label-sm font-bold hover:bg-secondary-container transition-all active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="send">send</span>
+                        WhatsApp
+                    </button>
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 border border-error text-error rounded-lg text-label-sm font-bold hover:bg-error-container transition-all active:scale-95">
+<span class="material-symbols-outlined text-[18px]" data-icon="cancel">cancel</span>
+                        Vacate Seat
+                    </button>
+</div>
+</div>
+<!-- Student Row 2 -->
+<div class="group bg-surface-container-lowest border border-outline-variant rounded-xl p-md flex flex-col md:flex-row md:items-center justify-between gap-md transition-all hover:shadow-md hover:border-primary/30">
+<div class="flex items-center gap-md">
+<div class="relative h-12 w-12 rounded-lg overflow-hidden flex-shrink-0 border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="A profile picture of a young professional woman looking forward with a friendly and reliable smile. The background is a soft-focus library or academic setting. The lighting is bright and crisp, highlighting the clean and modern corporate aesthetic of the LibSync Pro platform." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD49cHoJSZ0fXLj7j5qb6SiubEmpLjFLGGxqzpXR8OgBjE--mHCOO47kFVW_f3eTeY_LpHi3UYS8kKBLAJ8rvRE-z-KEnnMBAW392xsNQLtaLam-KfKhRpOVcEBkR78yb0GxedQKJzDYx5TLhSX_Jh4IRe8sIewQ0d1YPPgf7YPSCwuNexjd6pHargBy9F-MogBozvQUpPE-lCQHF95mxId4aL0jvD4wfPWanXL4nh9a1KV50npNGSm1frkTWxAsIq7_htZkFqW_HP5"/>
+<div class="absolute bottom-0 right-0 h-3 w-3 bg-error border-2 border-white rounded-full"></div>
+</div>
+<div>
+<h3 class="text-body-lg font-bold text-on-surface leading-tight">Sarah Chen</h3>
+<p class="text-label-sm text-on-surface-variant uppercase">ID: #STU-11204 • <span class="font-bold text-primary">SEAT 15B</span></p>
+</div>
+</div>
+<div class="flex flex-col md:items-center">
+<span class="bg-error-container text-error text-label-sm px-3 py-1 rounded-full font-bold inline-block w-fit">Inactive 3 Days</span>
+<p class="text-label-sm text-on-surface-variant mt-1">Last seen: Oct 21, 04:15 PM</p>
+</div>
+<div class="flex items-center gap-sm">
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 bg-secondary text-white rounded-lg text-label-sm font-bold hover:bg-secondary-container transition-all active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="send">send</span>
+                        WhatsApp
+                    </button>
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 border border-error text-error rounded-lg text-label-sm font-bold hover:bg-error-container transition-all active:scale-95">
+<span class="material-symbols-outlined text-[18px]" data-icon="cancel">cancel</span>
+                        Vacate Seat
+                    </button>
+</div>
+</div>
+<!-- Student Row 3 -->
+<div class="group bg-surface-container-lowest border border-outline-variant rounded-xl p-md flex flex-col md:flex-row md:items-center justify-between gap-md transition-all hover:shadow-md hover:border-primary/30">
+<div class="flex items-center gap-md">
+<div class="relative h-12 w-12 rounded-lg overflow-hidden flex-shrink-0 border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Detailed headshot of a male student wearing glasses, representing intelligence and academic focus. The lighting is soft-key and warm, creating a trustworthy and premium institutional feel. The portrait is centered and clean, following the minimalist professional visual direction." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAEC5vldpWrmXsAu4tkf9e7h7IL8jPbH9ci_aztAs8A259Z0lVxHNmxX7Hr5eQv2M6fPIcEJAVDK9-_LpslucjmSvJM5uMJscQY1WGIfyGE5yRXEu13_CXOyPPeZGoXQiS1rNpJ7X5NVzgAaK1I5TxOqe_jh8Pq7ezrdDHSKnQ49Z7XUOhFrJ24xfDaET6aJG3Qf5WEZ8B-NsAX2ljGjPE2CmPllActaB0PlOvUi3ePCRycYtMv9a5Gtj65PdKt74H6Jruwya8JxgUf"/>
+<div class="absolute bottom-0 right-0 h-3 w-3 bg-error border-2 border-white rounded-full"></div>
+</div>
+<div>
+<h3 class="text-body-lg font-bold text-on-surface leading-tight">Marcus Thompson</h3>
+<p class="text-label-sm text-on-surface-variant uppercase">ID: #STU-44122 • <span class="font-bold text-primary">SEAT 08D</span></p>
+</div>
+</div>
+<div class="flex flex-col md:items-center">
+<span class="bg-error-container text-error text-label-sm px-3 py-1 rounded-full font-bold inline-block w-fit">Inactive 2 Days</span>
+<p class="text-label-sm text-on-surface-variant mt-1">Last seen: Oct 22, 09:00 AM</p>
+</div>
+<div class="flex items-center gap-sm">
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 bg-secondary text-white rounded-lg text-label-sm font-bold hover:bg-secondary-container transition-all active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="send">send</span>
+                        WhatsApp
+                    </button>
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 border border-error text-error rounded-lg text-label-sm font-bold hover:bg-error-container transition-all active:scale-95">
+<span class="material-symbols-outlined text-[18px]" data-icon="cancel">cancel</span>
+                        Vacate Seat
+                    </button>
+</div>
+</div>
+<!-- Student Row 4 -->
+<div class="group bg-surface-container-lowest border border-outline-variant rounded-xl p-md flex flex-col md:flex-row md:items-center justify-between gap-md transition-all hover:shadow-md hover:border-primary/30">
+<div class="flex items-center gap-md">
+<div class="relative h-12 w-12 rounded-lg overflow-hidden flex-shrink-0 border border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="A portrait of a diverse female student with a smart, academic look. High-contrast studio lighting creates a professional and sturdy profile. The image is clean, sharp, and perfectly organized within its frame, reflecting the functional minimalism of the LibSync Pro design system." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDKsEw7JlA119rg9p-aT1kPC6khGnosTCc1p9H_hbWmVbVTrQZLGOEydWryt9cL9jkbHZyJFhZ3hzn0wX0OT3PZ4WZ5wolSuJSWNYf53Tp_cutnEV_DQdeSjMZ1R64Ri8eIzF2mlCm6P1gEKNTasLRx5QB5gvCARk9aQIhPDPZ4gvzNThoWDIQrDqPeKB8yjysyVqlOYrsTBgImge3nBUPMaS7Z5MzCP2eSyvzZVZ0mOOLUf4sacEY9K_EN3c97YbFLiLG_vcm1TbfG"/>
+<div class="absolute bottom-0 right-0 h-3 w-3 bg-error border-2 border-white rounded-full"></div>
+</div>
+<div>
+<h3 class="text-body-lg font-bold text-on-surface leading-tight">Elena Kuznetsov</h3>
+<p class="text-label-sm text-on-surface-variant uppercase">ID: #STU-00192 • <span class="font-bold text-primary">SEAT 102F</span></p>
+</div>
+</div>
+<div class="flex flex-col md:items-center">
+<span class="bg-error-container text-error text-label-sm px-3 py-1 rounded-full font-bold inline-block w-fit">Inactive 6 Days</span>
+<p class="text-label-sm text-on-surface-variant mt-1">Last seen: Oct 18, 02:44 PM</p>
+</div>
+<div class="flex items-center gap-sm">
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 bg-secondary text-white rounded-lg text-label-sm font-bold hover:bg-secondary-container transition-all active:scale-95 shadow-sm">
+<span class="material-symbols-outlined text-[18px]" data-icon="send">send</span>
+                        WhatsApp
+                    </button>
+<button class="flex-1 md:flex-none flex items-center justify-center gap-xs px-md py-2.5 border border-error text-error rounded-lg text-label-sm font-bold hover:bg-error-container transition-all active:scale-95">
+<span class="material-symbols-outlined text-[18px]" data-icon="cancel">cancel</span>
+                        Vacate Seat
+                    </button>
+</div>
+</div>
+</div>
+<!-- Pagination -->
+<div class="mt-lg flex items-center justify-between">
+<p class="text-label-sm text-on-surface-variant">Showing 1-10 of 24 inactive students</p>
+<div class="flex gap-xs">
+<button class="h-10 w-10 flex items-center justify-center border border-outline-variant rounded-lg hover:bg-surface-container transition-all disabled:opacity-50" disabled="">
+<span class="material-symbols-outlined" data-icon="chevron_left">chevron_left</span>
+</button>
+<button class="h-10 w-10 flex items-center justify-center bg-primary text-white rounded-lg font-bold shadow-sm">1</button>
+<button class="h-10 w-10 flex items-center justify-center border border-outline-variant rounded-lg hover:bg-surface-container transition-all">2</button>
+<button class="h-10 w-10 flex items-center justify-center border border-outline-variant rounded-lg hover:bg-surface-container transition-all">3</button>
+<button class="h-10 w-10 flex items-center justify-center border border-outline-variant rounded-lg hover:bg-surface-container transition-all">
+<span class="material-symbols-outlined" data-icon="chevron_right">chevron_right</span>
+</button>
+</div>
+</div>
+</main>
+<!-- BottomNavBar (Mobile) -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 py-2 bg-surface border-t border-outline-variant shadow-lg">
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container py-1 px-4 rounded-full transition-all active:scale-90" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-label-sm font-label-sm-mobile">Home</span>
+</a>
+<a class="flex flex-col items-center justify-center bg-primary-container text-on-primary-container rounded-full px-5 py-1 transition-all active:scale-90" href="#">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="text-label-sm font-label-sm-mobile">Alerts</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant hover:bg-surface-container py-1 px-4 rounded-full transition-all active:scale-90" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="text-label-sm font-label-sm-mobile">Profile</span>
+</a>
+</nav>
+<!-- Floating Action Button (Only relevant for Home/Dashboard context per rules, but shown here for contextual action) -->
+<button class="fixed bottom-24 right-6 lg:bottom-12 lg:right-12 h-14 w-14 lg:h-16 lg:w-16 bg-primary text-white rounded-2xl shadow-xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all z-40 group">
+<span class="material-symbols-outlined text-[28px]" data-icon="notifications_active">notifications_active</span>
+<span class="absolute right-full mr-4 bg-inverse-surface text-inverse-on-surface text-label-md px-3 py-2 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">Blast Reminders</span>
+</button>
+<script>
+        function switchTab(tab) {
+            const inactiveBtn = document.getElementById('btn-inactive');
+            const dailyBtn = document.getElementById('btn-daily');
+            
+            if (tab === 'inactive') {
+                inactiveBtn.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-sm', 'font-bold');
+                inactiveBtn.classList.remove('text-on-surface-variant', 'font-medium');
+                
+                dailyBtn.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-sm', 'font-bold');
+                dailyBtn.classList.add('text-on-surface-variant', 'font-medium');
+                
+                // Content switching logic would go here
+            } else {
+                dailyBtn.classList.add('bg-surface-container-lowest', 'text-primary', 'shadow-sm', 'font-bold');
+                dailyBtn.classList.remove('text-on-surface-variant', 'font-medium');
+                
+                inactiveBtn.classList.remove('bg-surface-container-lowest', 'text-primary', 'shadow-sm', 'font-bold');
+                inactiveBtn.classList.add('text-on-surface-variant', 'font-medium');
+                
+                // Content switching logic would go here
+            }
+        }
+
+        // Simple scale effect on buttons for better feel
+        document.querySelectorAll('button').forEach(btn => {
+            btn.addEventListener('mousedown', () => btn.classList.add('scale-95'));
+            btn.addEventListener('mouseup', () => btn.classList.remove('scale-95'));
+            btn.addEventListener('mouseleave', () => btn.classList.remove('scale-95'));
+        });
+    </script>
+</body></html>

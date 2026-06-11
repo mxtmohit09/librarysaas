@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Register | LibSync Pro</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed": "#001453",
+                        "on-error-container": "#93000a",
+                        "outline": "#757684",
+                        "on-secondary-fixed-variant": "#004395",
+                        "surface-tint": "#3755c3",
+                        "surface-container-low": "#f3f4f5",
+                        "on-primary-fixed-variant": "#173bab",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "tertiary-fixed": "#ffdbce",
+                        "outline-variant": "#c4c5d5",
+                        "inverse-on-surface": "#f0f1f2",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "surface-dim": "#d9dadb",
+                        "on-secondary-container": "#fefcff",
+                        "on-primary-container": "#a8b8ff",
+                        "on-background": "#191c1d",
+                        "surface-bright": "#f8f9fa",
+                        "primary": "#00288e",
+                        "tertiary-container": "#872d00",
+                        "on-tertiary-fixed-variant": "#802a00",
+                        "on-secondary-fixed": "#001a42",
+                        "inverse-primary": "#b8c4ff",
+                        "inverse-surface": "#2e3132",
+                        "surface-container": "#edeeef",
+                        "surface-variant": "#e1e3e4",
+                        "primary-fixed": "#dde1ff",
+                        "on-surface-variant": "#444653",
+                        "secondary-fixed-dim": "#adc6ff",
+                        "primary-fixed-dim": "#b8c4ff",
+                        "background": "#f8f9fa",
+                        "tertiary": "#611e00",
+                        "on-tertiary-container": "#ffa583",
+                        "surface-container-high": "#e7e8e9",
+                        "secondary": "#0058be",
+                        "secondary-container": "#2170e4",
+                        "primary-container": "#1e40af",
+                        "surface-container-highest": "#e1e3e4",
+                        "surface": "#f8f9fa",
+                        "secondary-fixed": "#d8e2ff",
+                        "on-tertiary-fixed": "#380d00",
+                        "on-surface": "#191c1d",
+                        "on-error": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "error-container": "#ffdad6"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "lg": "24px",
+                        "grid-gutter": "12px",
+                        "xs": "4px",
+                        "unit": "4px",
+                        "xl": "40px",
+                        "sm": "8px",
+                        "md": "16px",
+                        "container-margin": "24px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface min-h-screen flex flex-col">
+<!-- TopAppBar Fragment (Simplified for Transactional Screen) -->
+<header class="fixed top-0 w-full z-50 flex justify-between items-center px-lg h-16 bg-surface border-b border-outline-variant">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary" data-icon="account_balance">account_balance</span>
+<span class="text-headline-md font-headline-md font-bold text-primary">LibSync Pro</span>
+</div>
+<div class="hidden md:flex items-center gap-md">
+<span class="text-label-md font-label-md text-on-surface-variant">Academic Reserve System</span>
+</div>
+</header>
+<main class="flex-grow flex items-center justify-center pt-16 px-container-margin">
+<div class="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-2 gap-xl items-center py-xl">
+<!-- Branding/Value Prop Section -->
+<div class="hidden lg:flex flex-col space-y-md">
+<h1 class="text-display-lg font-display-lg text-on-surface">Secure Your Study Space.</h1>
+<p class="text-body-lg font-body-lg text-on-surface-variant max-w-lg">
+                    Join LibSync Pro to access premium university library resources. Reserve seats, track study hours, and manage your academic sessions with precision and ease.
+                </p>
+<div class="grid grid-cols-2 gap-md mt-lg">
+<div class="p-md bg-surface-container-low border border-outline-variant rounded-xl">
+<span class="material-symbols-outlined text-primary mb-xs" data-icon="event_seat">event_seat</span>
+<p class="text-label-md font-label-md text-primary">Live Seat Maps</p>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Real-time occupancy tracking across all floors.</p>
+</div>
+<div class="p-md bg-surface-container-low border border-outline-variant rounded-xl">
+<span class="material-symbols-outlined text-primary mb-xs" data-icon="timer">timer</span>
+<p class="text-label-md font-label-md text-primary">Timed Sessions</p>
+<p class="text-label-sm font-label-sm text-on-surface-variant">Smart notifications for reservation endings.</p>
+</div>
+</div>
+<!-- Abstract Decorative Image -->
+<div class="mt-xl relative h-64 w-full rounded-full overflow-hidden border border-outline-variant">
+<img alt="Academic Environment" class="w-full h-full object-cover grayscale-[20%] brightness-95" data-alt="A cinematic, high-angle shot of a modern university library interior. Rows of minimalist wooden desks are illuminated by soft, natural sunlight streaming through large glass windows. The atmosphere is quiet and studious, with a focus on geometric patterns and clean architectural lines. The color palette consists of cool blues, warm wood tones, and crisp whites, reflecting a professional and academic aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDiVWuTnbvAY7i8rf6QAXn1a5P8hF5795HCrMZp2wPjVFeALcIbpeokRCJF69hwfz4yO0400gxCZI-6LFdBybJmkoMSTKpswoUE-34F4AsTxdb392Tz4HS-5kK08jAt199CA4NYrCKAf8WO0226vns0cAmfgTN2KACUGaLAmeQEomNQ7G9LXXBlQcM6tRaTNp_tneNZ2ep_yvfjpxF-n6ILhLNkFfDe-3w9rlpZknrsVq4FqxRBvSC_H3OMS2Nfp_A0gfopvP3gU_EC"/>
+</div>
+</div>
+<!-- Registration Form Card -->
+<div class="flex justify-center">
+<div class="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-xl p-xl shadow-lg lg:shadow-none">
+<div class="mb-lg">
+<h2 class="text-headline-lg font-headline-lg text-on-surface">Create Account</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">Enter your details to register as a student.</p>
+</div>
+<form class="space-y-md" onsubmit="return false;">
+<!-- Name Field -->
+<div class="space-y-xs">
+<label class="text-label-md font-label-md text-on-surface-variant px-1" for="name">Full Name</label>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="person">person</span>
+<input class="w-full pl-10 pr-4 py-3 bg-surface-bright border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all text-body-md font-body-md outline-none" id="name" placeholder="John Doe" type="text"/>
+</div>
+</div>
+<!-- Phone Number Field -->
+<div class="space-y-xs">
+<label class="text-label-md font-label-md text-on-surface-variant px-1" for="phone">Phone Number</label>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="call">call</span>
+<input class="w-full pl-10 pr-4 py-3 bg-surface-bright border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all text-body-md font-body-md outline-none" id="phone" placeholder="+1 (555) 000-0000" type="tel"/>
+</div>
+</div>
+<!-- Email Field -->
+<div class="space-y-xs">
+<label class="text-label-md font-label-md text-on-surface-variant px-1" for="email">University Email</label>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="mail">mail</span>
+<input class="w-full pl-10 pr-4 py-3 bg-surface-bright border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all text-body-md font-body-md outline-none" id="email" placeholder="student@university.edu" type="email"/>
+</div>
+</div>
+<!-- Password Field -->
+<div class="space-y-xs">
+<label class="text-label-md font-label-md text-on-surface-variant px-1" for="password">Password</label>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors" data-icon="lock">lock</span>
+<input class="w-full pl-10 pr-12 py-3 bg-surface-bright border border-outline-variant rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all text-body-md font-body-md outline-none" id="password" placeholder="••••••••" type="password"/>
+<button class="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined" data-icon="visibility">visibility</span>
+</button>
+</div>
+</div>
+<!-- Terms -->
+<div class="flex items-start gap-sm py-xs">
+<input class="mt-1 w-4 h-4 text-primary border-outline-variant rounded focus:ring-primary" id="terms" type="checkbox"/>
+<label class="text-label-sm font-label-sm text-on-surface-variant" for="terms">
+                                I agree to the <a class="text-primary hover:underline" href="#">Terms of Service</a> and <a class="text-primary hover:underline" href="#">Privacy Policy</a>.
+                            </label>
+</div>
+<!-- Action Button -->
+<button class="w-full bg-primary text-on-primary py-4 rounded-xl font-label-md text-label-md shadow-lg hover:brightness-110 active:scale-95 transition-all flex justify-center items-center gap-2 group" type="submit">
+                            Register
+                            <span class="material-symbols-outlined transition-transform group-hover:translate-x-1" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</form>
+<div class="mt-xl text-center">
+<p class="text-body-md font-body-md text-on-surface-variant">
+                            Already have an account? 
+                            <a class="text-primary font-bold hover:underline transition-all" href="#">Login</a>
+</p>
+</div>
+<!-- Trust Indicators -->
+<div class="mt-lg pt-lg border-t border-outline-variant flex justify-center gap-md grayscale opacity-60">
+<span class="material-symbols-outlined text-headline-md" data-icon="security">security</span>
+<span class="material-symbols-outlined text-headline-md" data-icon="verified_user">verified_user</span>
+<span class="material-symbols-outlined text-headline-md" data-icon="encrypted">encrypted</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Footer Meta -->
+<footer class="py-md text-center">
+<p class="text-label-sm font-label-sm text-outline">© 2024 LibSync Pro • Unified Academic Infrastructure</p>
+</footer>
+<script>
+        // Simple micro-interaction for password visibility
+        const toggleBtn = document.querySelector('button[type="button"]');
+        const passInput = document.getElementById('password');
+        
+        if(toggleBtn && passInput) {
+            toggleBtn.addEventListener('click', () => {
+                const isPass = passInput.type === 'password';
+                passInput.type = isPass ? 'text' : 'password';
+                toggleBtn.querySelector('.material-symbols-outlined').textContent = isPass ? 'visibility_off' : 'visibility';
+            });
+        }
+
+        // Form Submission Effect
+        document.querySelector('form').addEventListener('submit', function(e) {
+            const btn = this.querySelector('button[type="submit"]');
+            const originalContent = btn.innerHTML;
+            btn.innerHTML = '<span class="animate-spin material-symbols-outlined">progress_activity</span> Processing...';
+            btn.disabled = true;
+            
+            setTimeout(() => {
+                btn.innerHTML = originalContent;
+                btn.disabled = false;
+                alert('In a real application, this would register your account. Redirecting to login...');
+            }, 1500);
+        });
+    </script>
+</body></html>

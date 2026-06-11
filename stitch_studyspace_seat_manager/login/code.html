@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>LibSync Pro - Secure Login</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f9fa;
+        }
+        .glass-effect {
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+    </style>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "on-primary-fixed": "#001453",
+                        "on-error-container": "#93000a",
+                        "outline": "#757684",
+                        "on-secondary-fixed-variant": "#004395",
+                        "surface-tint": "#3755c3",
+                        "surface-container-low": "#f3f4f5",
+                        "on-primary-fixed-variant": "#173bab",
+                        "tertiary-fixed-dim": "#ffb59a",
+                        "tertiary-fixed": "#ffdbce",
+                        "outline-variant": "#c4c5d5",
+                        "inverse-on-surface": "#f0f1f2",
+                        "error": "#ba1a1a",
+                        "on-secondary": "#ffffff",
+                        "surface-container-lowest": "#ffffff",
+                        "on-tertiary": "#ffffff",
+                        "surface-dim": "#d9dadb",
+                        "on-secondary-container": "#fefcff",
+                        "on-primary-container": "#a8b8ff",
+                        "on-background": "#191c1d",
+                        "surface-bright": "#f8f9fa",
+                        "primary": "#00288e",
+                        "tertiary-container": "#872d00",
+                        "on-tertiary-fixed-variant": "#802a00",
+                        "on-secondary-fixed": "#001a42",
+                        "inverse-primary": "#b8c4ff",
+                        "inverse-surface": "#2e3132",
+                        "surface-container": "#edeeef",
+                        "surface-variant": "#e1e3e4",
+                        "primary-fixed": "#dde1ff",
+                        "on-surface-variant": "#444653",
+                        "secondary-fixed-dim": "#adc6ff",
+                        "primary-fixed-dim": "#b8c4ff",
+                        "background": "#f8f9fa",
+                        "tertiary": "#611e00",
+                        "on-tertiary-container": "#ffa583",
+                        "surface-container-high": "#e7e8e9",
+                        "secondary": "#0058be",
+                        "secondary-container": "#2170e4",
+                        "primary-container": "#1e40af",
+                        "surface-container-highest": "#e1e3e4",
+                        "surface": "#f8f9fa",
+                        "secondary-fixed": "#d8e2ff",
+                        "on-tertiary-fixed": "#380d00",
+                        "on-surface": "#191c1d",
+                        "on-error": "#ffffff",
+                        "on-primary": "#ffffff",
+                        "error-container": "#ffdad6"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "lg": "24px",
+                        "grid-gutter": "12px",
+                        "xs": "4px",
+                        "unit": "4px",
+                        "xl": "40px",
+                        "sm": "8px",
+                        "md": "16px",
+                        "container-margin": "24px"
+                    },
+                    "fontFamily": {
+                        "headline-md": ["Inter"],
+                        "body-md": ["Inter"],
+                        "label-md": ["Inter"],
+                        "label-sm": ["Inter"],
+                        "headline-lg-mobile": ["Inter"],
+                        "headline-lg": ["Inter"],
+                        "display-lg": ["Inter"],
+                        "body-lg": ["Inter"]
+                    },
+                    "fontSize": {
+                        "headline-md": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "body-md": ["16px", {"lineHeight": "24px", "fontWeight": "400"}],
+                        "label-md": ["14px", {"lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500"}],
+                        "label-sm": ["12px", {"lineHeight": "16px", "letterSpacing": "0.05em", "fontWeight": "600"}],
+                        "headline-lg-mobile": ["24px", {"lineHeight": "32px", "fontWeight": "600"}],
+                        "headline-lg": ["32px", {"lineHeight": "40px", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+                        "display-lg": ["48px", {"lineHeight": "56px", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+                        "body-lg": ["18px", {"lineHeight": "28px", "fontWeight": "400"}]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-surface overflow-hidden">
+<div class="min-h-screen flex flex-col md:flex-row">
+<!-- Visual Brand Panel (Desktop) -->
+<div class="hidden md:flex md:w-1/2 lg:w-3/5 bg-primary-container relative overflow-hidden items-center justify-center p-xl">
+<!-- Background Image with data-alt -->
+<div class="absolute inset-0 opacity-40">
+<img alt="Library Interior" class="w-full h-full object-cover" data-alt="An expansive, modern university library with high vaulted ceilings and minimalist architecture. Soft, natural light filters through large geometric windows, illuminating rows of clean wooden study desks and organized book collections. The color palette is dominated by professional blues and muted greys, creating a serene, academic atmosphere of deep focus and intellectual precision. The shot is captured in a high-key, architectural photography style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCH_2uULzZruiGszO3mQn9iR80R-vWq1IxNIBGX0HZLf5rrVHJzWV7FEtRVaR3o3mC9DDtGjXoZ3Wm2SFw0chrd0oj3xnwtfNdlN7FoDXyLFk8rM8DRxhddGDN64XaoJjn-NQ9BZ-zzqeO-gt3fMf42mSuTfPcjYCdmdqOyaxKk4B54lJq8pExk1AL3ChGmCLiU6K04wZW4h27YiWWJTGw9odVznEYmkARocvkTQMeKLYvf6GSgJ4CDhgrqzDVVa-l_Fc4b8p35jcJi"/>
+</div>
+<!-- Atmospheric Pattern Overlay -->
+<div class="absolute inset-0 bg-gradient-to-br from-primary/80 to-transparent"></div>
+<div class="relative z-10 max-w-lg text-on-primary-container">
+<div class="flex items-center gap-md mb-md">
+<span class="material-symbols-outlined text-[48px]" style="font-variation-settings: 'FILL' 1;">account_balance</span>
+<h1 class="text-display-lg font-display-lg tracking-tight">LibSync Pro</h1>
+</div>
+<p class="text-body-lg font-body-lg opacity-90 leading-relaxed">
+                    Precision-driven study space management. Experience a friction-less environment designed for academic excellence and administrative efficiency.
+                </p>
+<div class="mt-xl grid grid-cols-2 gap-md">
+<div class="bg-white/10 glass-effect p-md rounded-xl border border-white/20">
+<span class="material-symbols-outlined mb-sm">event_seat</span>
+<p class="text-label-md font-label-md">Real-time Seating</p>
+</div>
+<div class="bg-white/10 glass-effect p-md rounded-xl border border-white/20">
+<span class="material-symbols-outlined mb-sm">analytics</span>
+<p class="text-label-md font-label-md">Advanced Analytics</p>
+</div>
+</div>
+</div>
+</div>
+<!-- Login Form Panel -->
+<div class="flex-1 flex flex-col justify-center items-center p-md sm:p-xl bg-surface relative">
+<!-- Mobile Header -->
+<div class="md:hidden absolute top-0 left-0 w-full p-lg flex items-center gap-sm">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">account_balance</span>
+<span class="text-headline-md font-headline-md text-primary">LibSync Pro</span>
+</div>
+<div class="w-full max-w-md space-y-xl">
+<div class="text-center md:text-left">
+<h2 class="text-headline-lg font-headline-lg text-on-surface mb-xs">Welcome Back</h2>
+<p class="text-body-md font-body-md text-on-surface-variant">Sign in to manage your study sessions and resources.</p>
+</div>
+<form class="space-y-md" id="loginForm">
+<!-- Email Field -->
+<div class="space-y-xs">
+<label class="text-label-md font-label-md text-on-surface-variant block ml-1" for="email">Academic Email</label>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">mail</span>
+<input class="w-full pl-12 pr-4 py-4 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-on-surface" id="email" placeholder="name@university.edu" required="" type="email"/>
+</div>
+</div>
+<!-- Password Field -->
+<div class="space-y-xs">
+<div class="flex justify-between items-center px-1">
+<label class="text-label-md font-label-md text-on-surface-variant block" for="password">Password</label>
+<a class="text-label-sm font-label-sm text-secondary hover:text-primary transition-colors" href="#">Forgot Password?</a>
+</div>
+<div class="relative group">
+<span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-outline group-focus-within:text-primary transition-colors">lock</span>
+<input class="w-full pl-12 pr-12 py-4 bg-surface-container-low border border-outline-variant rounded-xl focus:ring-2 focus:ring-primary focus:border-transparent transition-all outline-none text-on-surface" id="password" placeholder="••••••••" required="" type="password"/>
+<button class="absolute right-4 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface transition-colors" onclick="togglePassword()" type="button">
+<span class="material-symbols-outlined" id="visibilityIcon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Role Toggle (Subtle Micro-interaction) -->
+<div class="flex bg-surface-container-high p-1 rounded-full">
+<button class="flex-1 py-2 text-label-md font-label-md rounded-full transition-all duration-300 bg-secondary text-on-secondary shadow-sm" id="studentTab" onclick="setRole('student')" type="button">
+                            Student
+                        </button>
+<button class="flex-1 py-2 text-label-md font-label-md rounded-full transition-all duration-300 text-on-surface-variant hover:bg-surface-container-highest" id="adminTab" onclick="setRole('admin')" type="button">
+                            Administrator
+                        </button>
+</div>
+<!-- Login Button -->
+<button class="w-full bg-primary text-on-primary py-4 rounded-xl text-label-md font-label-md shadow-lg hover:bg-primary/90 hover:-translate-y-0.5 active:scale-95 transition-all flex items-center justify-center gap-sm" type="submit">
+                        Log In
+                        <span class="material-symbols-outlined text-[20px]">login</span>
+</button>
+</form>
+<!-- Status Feedback Area (Hidden by default) -->
+<div class="hidden p-md rounded-xl bg-error-container text-on-error-container flex items-center gap-sm" id="feedback">
+<span class="material-symbols-outlined">error</span>
+<span class="text-label-sm font-label-sm">Invalid credentials. Please verify your email and role.</span>
+</div>
+<!-- Secondary Actions -->
+<div class="text-center pt-md border-t border-outline-variant">
+<p class="text-body-md font-body-md text-on-surface-variant">
+                        New to LibSync? 
+                        <a class="text-secondary font-bold hover:underline" href="#">Contact Administrator</a>
+</p>
+</div>
+</div>
+<!-- Footer Meta -->
+<div class="absolute bottom-lg text-center w-full px-lg">
+<p class="text-label-sm font-label-sm text-outline">
+                    © 2024 LibSync Pro • Academic Infrastructure Division
+                </p>
+</div>
+</div>
+</div>
+<script>
+        function togglePassword() {
+            const pwd = document.getElementById('password');
+            const icon = document.getElementById('visibilityIcon');
+            if (pwd.type === 'password') {
+                pwd.type = 'text';
+                icon.innerText = 'visibility_off';
+            } else {
+                pwd.type = 'password';
+                icon.innerText = 'visibility';
+            }
+        }
+
+        let currentRole = 'student';
+        function setRole(role) {
+            currentRole = role;
+            const studentBtn = document.getElementById('studentTab');
+            const adminBtn = document.getElementById('adminTab');
+            
+            if (role === 'student') {
+                studentBtn.classList.add('bg-secondary', 'text-on-secondary', 'shadow-sm');
+                studentBtn.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-highest');
+                adminBtn.classList.remove('bg-secondary', 'text-on-secondary', 'shadow-sm');
+                adminBtn.classList.add('text-on-surface-variant', 'hover:bg-surface-container-highest');
+            } else {
+                adminBtn.classList.add('bg-secondary', 'text-on-secondary', 'shadow-sm');
+                adminBtn.classList.remove('text-on-surface-variant', 'hover:bg-surface-container-highest');
+                studentBtn.classList.remove('bg-secondary', 'text-on-secondary', 'shadow-sm');
+                studentBtn.classList.add('text-on-surface-variant', 'hover:bg-surface-container-highest');
+            }
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const btn = e.target.querySelector('button[type="submit"]');
+            const feedback = document.getElementById('feedback');
+            
+            // Visual feedback for loading state
+            btn.innerHTML = '<span class="material-symbols-outlined animate-spin">progress_activity</span> Authenticating...';
+            btn.disabled = true;
+
+            // Mock validation timeout
+            setTimeout(() => {
+                btn.innerHTML = 'Log In <span class="material-symbols-outlined text-[20px]">login</span>';
+                btn.disabled = false;
+                feedback.classList.remove('hidden');
+                // Auto-hide feedback after 5 seconds
+                setTimeout(() => feedback.classList.add('hidden'), 5000);
+            }, 1500);
+        });
+    </script>
+</body></html>
