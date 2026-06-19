@@ -6,6 +6,8 @@ import '../models/user_profile.dart';
 import '../models/seat.dart';
 import '../models/check_in_log.dart';
 import '../models/library_config.dart';
+import '../models/subscription_plan.dart';
+import '../models/fee_payment.dart';
 import '../repositories/library_repository.dart';
 import '../repositories/supabase_library_repository.dart';
 
@@ -110,6 +112,20 @@ final usersStreamProvider = StreamProvider<List<UserProfile>>((ref) {
   return repo.watchUsers();
 });
 
+// 4.2. Subscription Plans Stream Provider
+final subscriptionPlansStreamProvider = StreamProvider<List<SubscriptionPlan>>((ref) {
+  ref.watch(authProvider); // Rebuild when user changes
+  final repo = ref.watch(libraryRepositoryProvider);
+  return repo.watchSubscriptionPlans();
+});
+
+// 4.3. Fee Payments Stream Provider (Family)
+final feePaymentsStreamProvider = StreamProvider.family<List<FeePayment>, String>((ref, studentId) {
+  ref.watch(authProvider); // Rebuild when user changes
+  final repo = ref.watch(libraryRepositoryProvider);
+  return repo.watchFeePayments(studentId);
+});
+
 // 5. Admin View Toggle (using modern Notifier for backward compatibility)
 class AdminFeesViewToggle extends Notifier<bool> {
   @override
@@ -123,7 +139,7 @@ final adminFeesViewToggleProvider = NotifierProvider<AdminFeesViewToggle, bool>(
   return AdminFeesViewToggle();
 });
 
-// 6. Library Config Provider (will be loaded from QR invite link / Supabase)
+// 6. Library Config Provider (loaded from Supabase)
 class LibraryConfigNotifier extends Notifier<LibraryConfig> {
   @override
   LibraryConfig build() => LibraryConfig.defaultConfig;
@@ -133,9 +149,6 @@ class LibraryConfigNotifier extends Notifier<LibraryConfig> {
     state = config;
   }
 
-  void loadFromQR(String libId, String name, Color brandColor) {
-    state = state.copyWith(id: libId, name: name, brandColor: brandColor);
-  }
 
   void resetConfig() {
     state = LibraryConfig.defaultConfig;
@@ -157,5 +170,17 @@ final libraryConfigStreamProvider = StreamProvider<LibraryConfig>((ref) {
 
 final libraryConfigProvider = NotifierProvider<LibraryConfigNotifier, LibraryConfig>(() {
   return LibraryConfigNotifier();
+});
+
+class HomeTabController extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  @override
+  set state(int value) => super.state = value;
+}
+
+final homeTabControllerProvider = NotifierProvider<HomeTabController, int>(() {
+  return HomeTabController();
 });
 

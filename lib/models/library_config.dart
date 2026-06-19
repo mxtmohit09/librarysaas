@@ -6,6 +6,8 @@ class FloorPlan {
   final int rows;
   final int cols;
   final List<String> blockedCells;
+  final List<String> cabinCells;
+  final List<String> lockerCells;
 
   const FloorPlan({
     required this.id,
@@ -13,6 +15,8 @@ class FloorPlan {
     required this.rows,
     required this.cols,
     this.blockedCells = const [],
+    this.cabinCells = const [],
+    this.lockerCells = const [],
   });
 
   factory FloorPlan.fromJson(Map<String, dynamic> json) {
@@ -22,6 +26,8 @@ class FloorPlan {
       rows: json['rows'] as int,
       cols: json['cols'] as int,
       blockedCells: (json['blocked_cells'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+      cabinCells: (json['cabin_cells'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
+      lockerCells: (json['locker_cells'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
     );
   }
 
@@ -32,6 +38,8 @@ class FloorPlan {
       'rows': rows,
       'cols': cols,
       'blocked_cells': blockedCells,
+      'cabin_cells': cabinCells,
+      'locker_cells': lockerCells,
     };
   }
 
@@ -41,6 +49,8 @@ class FloorPlan {
     int? rows,
     int? cols,
     List<String>? blockedCells,
+    List<String>? cabinCells,
+    List<String>? lockerCells,
   }) {
     return FloorPlan(
       id: id ?? this.id,
@@ -48,12 +58,14 @@ class FloorPlan {
       rows: rows ?? this.rows,
       cols: cols ?? this.cols,
       blockedCells: blockedCells ?? this.blockedCells,
+      cabinCells: cabinCells ?? this.cabinCells,
+      lockerCells: lockerCells ?? this.lockerCells,
     );
   }
 }
 
 /// Holds the branding & configuration for a specific library.
-/// In the future, this will be fetched from Supabase via the QR invite link.
+/// In the future, this will be fetched from Supabase via the library ID.
 class LibraryConfig {
   final String id;
   final String name;
@@ -63,6 +75,8 @@ class LibraryConfig {
   final String openingHours;
   final String floor;
   final double monthlyFee;
+  final double monthlyFeeCabin;
+  final double monthlyFeeLocker;
   final List<FloorPlan> floors;
   final String? libraryId;
 
@@ -75,6 +89,8 @@ class LibraryConfig {
     this.openingHours = '8:00 AM – 10:00 PM',
     this.floor = 'Main Hall • 2nd Floor',
     this.monthlyFee = 1000.0,
+    this.monthlyFeeCabin = 1500.0,
+    this.monthlyFeeLocker = 1200.0,
     this.floors = const [],
     this.libraryId,
   });
@@ -89,6 +105,8 @@ class LibraryConfig {
       openingHours: json['opening_hours'] as String? ?? '8:00 AM – 10:00 PM',
       floor: json['floor'] as String? ?? 'Main Hall',
       monthlyFee: (json['monthly_fee'] as num?)?.toDouble() ?? 1000.0,
+      monthlyFeeCabin: (json['monthly_fee_cabin'] as num?)?.toDouble() ?? 1500.0,
+      monthlyFeeLocker: (json['monthly_fee_locker'] as num?)?.toDouble() ?? 1200.0,
       floors: (json['floors'] as List<dynamic>?)?.map((e) => FloorPlan.fromJson(e as Map<String, dynamic>)).toList() ?? [],
       libraryId: json['library_id'] as String?,
     );
@@ -104,12 +122,14 @@ class LibraryConfig {
       'opening_hours': openingHours,
       'floor': floor,
       'monthly_fee': monthlyFee,
+      'monthly_fee_cabin': monthlyFeeCabin,
+      'monthly_fee_locker': monthlyFeeLocker,
       'floors': floors.map((f) => f.toJson()).toList(),
       'library_id': libraryId,
     };
   }
 
-  /// Default mock config — replaced when a real QR is scanned
+  /// Default mock config — replaced when a real library is loaded
   static const LibraryConfig defaultConfig = LibraryConfig(
     id: '00000000-0000-0000-0000-000000000000',
     name: 'LIBRASpace',
@@ -119,6 +139,8 @@ class LibraryConfig {
     openingHours: '8:00 AM – 10:00 PM',
     floor: 'Main Hall • Ground Floor',
     monthlyFee: 1000.0,
+    monthlyFeeCabin: 1500.0,
+    monthlyFeeLocker: 1200.0,
     floors: [
       FloorPlan(
         id: 'floor_1',
@@ -126,6 +148,8 @@ class LibraryConfig {
         rows: 8,
         cols: 10,
         blockedCells: [],
+        cabinCells: [],
+        lockerCells: [],
       ),
     ],
   );
@@ -139,6 +163,8 @@ class LibraryConfig {
     String? openingHours,
     String? floor,
     double? monthlyFee,
+    double? monthlyFeeCabin,
+    double? monthlyFeeLocker,
     List<FloorPlan>? floors,
     String? libraryId,
   }) {
@@ -151,6 +177,8 @@ class LibraryConfig {
       openingHours: openingHours ?? this.openingHours,
       floor: floor ?? this.floor,
       monthlyFee: monthlyFee ?? this.monthlyFee,
+      monthlyFeeCabin: monthlyFeeCabin ?? this.monthlyFeeCabin,
+      monthlyFeeLocker: monthlyFeeLocker ?? this.monthlyFeeLocker,
       floors: floors ?? this.floors,
       libraryId: libraryId ?? this.libraryId,
     );

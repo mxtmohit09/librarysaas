@@ -9,23 +9,13 @@ void main() async {
   
   final client = Supabase.instance.client;
   try {
-    print('Fetching user_profiles schema...');
-    final data = await client.from('user_profiles').select().limit(1);
-    if (data.isNotEmpty) {
-      print('Columns in user_profiles: ${data.first.keys.toList()}');
-      print('Row data: ${data.first}');
-    } else {
-      print('user_profiles table is empty.');
-    }
-  } catch (e) {
-    print('Error fetching user_profiles: $e');
-  }
-
-  try {
     print('Fetching seats schema...');
     final data = await client.from('seats').select().limit(1);
     if (data.isNotEmpty) {
       print('Columns in seats: ${data.first.keys.toList()}');
+      print('Row data: ${data.first}');
+    } else {
+      print('seats table is empty.');
     }
   } catch (e) {
     print('Error fetching seats: $e');

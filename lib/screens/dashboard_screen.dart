@@ -6,7 +6,9 @@ import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../models/check_in_log.dart';
 import '../models/library_config.dart';
+import '../models/user_profile.dart';
 import 'fee_management_screen.dart';
+import 'student_profile_detail_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -25,10 +27,9 @@ class DashboardScreen extends ConsumerWidget {
 
     final activeSeats = seats.where((s) => !s.isBlocked).toList();
     final activeSeatsCount = activeSeats.length;
-
     final occupied = activeSeats.where((s) => s.isOccupied).length;
     final available = activeSeats.where((s) => !s.isOccupied).length;
-    
+
     final paidStudentsCount = users.where((u) => u.role == 'student' && u.feesStatus == 'paid').length;
     final feesDueCount = users.where((u) => u.role == 'student' && u.feesStatus == 'due').length;
     final collectedRevenue = paidStudentsCount * config.monthlyFee;
@@ -51,6 +52,9 @@ class DashboardScreen extends ConsumerWidget {
         ? user.name.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join()
         : 'AD';
 
+    final hour = now.hour;
+    final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+
     return Scaffold(
       backgroundColor: AppTheme.background,
       body: RefreshIndicator(
@@ -58,11 +62,15 @@ class DashboardScreen extends ConsumerWidget {
         onRefresh: () async => await Future.delayed(const Duration(milliseconds: 500)),
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(child: _buildHeader(config.name, initials, user?.name ?? 'Admin')),
+            // ── Hero Header ──
+            SliverToBoxAdapter(
+              child: _buildHeroHeader(config.name, initials, user?.name ?? 'Admin', greeting),
+            ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+
                   // ── Occupancy Hero Card ──
                   _OccupancyHeroCard(
                     current: occupied,
@@ -70,9 +78,9 @@ class DashboardScreen extends ConsumerWidget {
                     pct: occupancyPct,
                     available: available,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
-                  // ── Financial Analytics Card ──
+                  // ── Financial Analytics Banner ──
                   _FinancialAnalyticsCard(
                     collectedRevenue: collectedRevenue,
                     outstandingDues: outstandingDues,
@@ -81,9 +89,14 @@ class DashboardScreen extends ConsumerWidget {
                     dueCount: feesDueCount,
                     activeSeatsCount: activeSeatsCount,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
 
-                  // ── Stat Grid ──
+                  // ── Quick Stats Grid ──
+                  Text(
+                    'Quick Stats',
+                    style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textTertiary, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 10),
                   Row(
                     children: [
                       Expanded(
@@ -92,33 +105,27 @@ class DashboardScreen extends ConsumerWidget {
                           value: expiringSoon.toString(),
                           sub: 'Next 7 days',
                           icon: Icons.access_time_filled_rounded,
-                          iconColor: AppTheme.warning,
-                          iconBg: AppTheme.warningLight,
+                          color: AppTheme.warning,
+                          lightColor: AppTheme.warningLight,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => const FeeManagementScreen()),
-                            );
-                          },
+                          onTap: () => ref.read(homeTabControllerProvider.notifier).state = 3,
                           child: _StatCard(
                             label: 'Fees Due',
                             value: feesDue.toString(),
-                            sub: feesDue > 0 ? '$feesDue overdue' : 'All paid',
-                            subColor: feesDue > 0 ? AppTheme.error : AppTheme.success,
-                            icon: Icons.payments_rounded,
-                            iconColor: feesDue > 0 ? AppTheme.error : AppTheme.success,
-                            iconBg: feesDue > 0 ? AppTheme.errorLight : AppTheme.successLight,
+                            sub: feesDue > 0 ? '$feesDue overdue' : 'All settled',
+                            icon: Icons.account_balance_wallet_rounded,
+                            color: feesDue > 0 ? AppTheme.error : AppTheme.success,
+                            lightColor: feesDue > 0 ? AppTheme.errorLight : AppTheme.successLight,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -127,36 +134,32 @@ class DashboardScreen extends ConsumerWidget {
                           value: activeLogs.length.toString(),
                           sub: 'Right now',
                           icon: Icons.sensors_rounded,
-                          iconColor: AppTheme.success,
-                          iconBg: AppTheme.successLight,
+                          color: AppTheme.success,
+                          lightColor: AppTheme.successLight,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: _StatCard(
-                          label: 'Total Today',
-                          value: logs
-                              .where((l) =>
-                                  l.checkInTime.day == DateTime.now().day)
-                              .length
-                              .toString(),
-                          sub: 'Check-ins',
+                          label: 'Check-ins Today',
+                          value: logs.where((l) => l.checkInTime.day == now.day).length.toString(),
+                          sub: 'Total visits',
                           icon: Icons.today_rounded,
-                          iconColor: AppTheme.warning,
-                          iconBg: AppTheme.warningLight,
+                          color: AppTheme.brandColor,
+                          lightColor: AppTheme.brandLight,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 20),
 
                   // ── Live Activity Feed ──
                   _LiveFeedSection(logs: logs.take(8).toList()),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
-                  // ── Peak Insight Card ──
+                  // ── Peak Insight ──
                   _PeakInsightCard(peakHour: peakHour),
-                  const SizedBox(height: 80),
+                  const SizedBox(height: 8),
                 ]),
               ),
             ),
@@ -166,43 +169,124 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildHeader(String libName, String initials, String adminName) {
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  Widget _buildHeroHeader(String libName, String initials, String adminName, String greeting) {
+    final now = DateTime.now();
+    final timeStr = DateFormat('h:mm a').format(now);
+    final dateStr = DateFormat('EEE, MMM d').format(now);
+
+    final greetingIcon = now.hour < 12 ? '🌅' : now.hour < 17 ? '☀️' : '🌙';
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppTheme.surface,
-        border: Border(bottom: BorderSide(color: AppTheme.border, width: 1)),
+        border: const Border(
+          bottom: BorderSide(color: AppTheme.border, width: 1),
+        ),
       ),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Dashboard Overview',
-                  style: GoogleFonts.inter(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
-                    letterSpacing: -0.3,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$greetingIcon $greeting,',
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.textSecondary,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      adminName,
+                      style: GoogleFonts.inter(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
+                        letterSpacing: -0.8,
+                        height: 1.1,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [AppTheme.brandColor, AppTheme.brandDark],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.brandColor.withValues(alpha: 0.25),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    initials.toUpperCase(),
+                    style: GoogleFonts.inter(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '$greeting, ${adminName.split(' ').first}',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: AppTheme.textSecondary,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-          _AvatarBadge(initials: initials),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Icon(Icons.auto_stories_rounded, color: AppTheme.brandColor, size: 16),
+              const SizedBox(width: 6),
+              Text(
+                libName,
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              // Date and time
+              Icon(Icons.calendar_today_rounded, color: AppTheme.textTertiary, size: 11),
+              const SizedBox(width: 4),
+              Text(
+                dateStr,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.access_time_rounded, color: AppTheme.textTertiary, size: 11),
+              const SizedBox(width: 4),
+              Text(
+                timeStr,
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -241,74 +325,142 @@ class _OccupancyHeroCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pctInt = (pct * 100).round();
-    final color = pct > 0.85
-        ? AppTheme.error
+    final (cardColor, statusLabel, statusIcon) = pct > 0.85
+        ? (AppTheme.error, 'Almost Full', Icons.warning_amber_rounded)
         : pct > 0.6
-            ? AppTheme.warning
-            : AppTheme.success;
+            ? (AppTheme.warning, 'Getting Busy', Icons.trending_up_rounded)
+            : (AppTheme.success, 'Plenty of Space', Icons.check_circle_rounded);
 
     return Container(
       margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         boxShadow: AppTheme.cardShadow,
+        border: Border.all(color: AppTheme.border),
       ),
-      child: Row(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
         children: [
-          // Donut
-          SizedBox(
-            width: 80,
-            height: 80,
-            child: Stack(
-              children: [
-                CustomPaint(
-                  size: const Size(80, 80),
-                  painter: _DonutPainter(pct: pct, color: color),
-                ),
-                Center(
-                  child: Text(
-                    '$pctInt%',
-                    style: GoogleFonts.inter(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          // Solid top stripe
+          Container(
+            height: 4,
+            color: cardColor,
           ),
-          const SizedBox(width: 20),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
               children: [
-                Text(
-                  'Current Occupancy',
-                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary, fontWeight: FontWeight.w600, letterSpacing: 0.5),
-                ),
-                const SizedBox(height: 4),
-                RichText(
-                  text: TextSpan(
+                // Donut chart
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Stack(
                     children: [
-                      TextSpan(
-                        text: '$current',
-                        style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: AppTheme.textPrimary),
+                      CustomPaint(
+                        size: const Size(84, 84),
+                        painter: _DonutPainter(pct: pct, color: cardColor),
                       ),
-                      TextSpan(
-                        text: ' / $total',
-                        style: GoogleFonts.inter(fontSize: 16, color: AppTheme.textSecondary),
+                      Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$pctInt%',
+                              style: GoogleFonts.inter(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            Text(
+                              'full',
+                              style: GoogleFonts.inter(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textTertiary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    _SmallBadge(label: '$available free', color: AppTheme.success),
-                  ],
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SEAT OCCUPANCY',
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          color: AppTheme.textTertiary,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      RichText(
+                        text: TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '$current',
+                              style: GoogleFonts.inter(
+                                fontSize: 32,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                                letterSpacing: -1.5,
+                              ),
+                            ),
+                            TextSpan(
+                              text: ' / $total seats',
+                              style: GoogleFonts.inter(
+                                fontSize: 14,
+                                color: AppTheme.textTertiary,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // Progress bar
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                        child: Container(
+                          height: 6,
+                          color: AppTheme.borderLight,
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: pct.clamp(0.0, 1.0),
+                            child: Container(
+                              color: cardColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // Badges
+                      Row(
+                        children: [
+                          _SmallBadge(
+                            label: '$available free',
+                            color: AppTheme.success,
+                            textColor: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          _SmallBadge(
+                            label: statusLabel,
+                            color: cardColor,
+                            textColor: Colors.white,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -322,13 +474,14 @@ class _OccupancyHeroCard extends StatelessWidget {
 class _DonutPainter extends CustomPainter {
   final double pct;
   final Color color;
+
   _DonutPainter({required this.pct, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 6;
-    final stroke = 10.0;
+    final radius = size.width / 2 - 8;
+    const stroke = 10.0;
 
     final bgPaint = Paint()
       ..color = AppTheme.border
@@ -336,24 +489,21 @@ class _DonutPainter extends CustomPainter {
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
 
+    canvas.drawCircle(center, radius, bgPaint);
+
+    final rect = Rect.fromCircle(center: center, radius: radius);
+
     final fgPaint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawCircle(center, radius, bgPaint);
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -1.5707963267948966, // -π/2
-      2 * 3.141592653589793 * pct,
-      false,
-      fgPaint,
-    );
+    canvas.drawArc(rect, -3.14159 / 2, 2 * 3.14159 * pct, false, fgPaint);
   }
 
   @override
-  bool shouldRepaint(_DonutPainter old) => old.pct != pct || old.color != color;
+  bool shouldRepaint(_DonutPainter old) => old.pct != pct;
 }
 
 // ─────────────────────────────────────────────
@@ -362,27 +512,27 @@ class _DonutPainter extends CustomPainter {
 class _StatCard extends StatelessWidget {
   final String label, value, sub;
   final IconData icon;
-  final Color iconColor, iconBg;
-  final Color? subColor;
+  final Color color;
+  final Color lightColor;
 
   const _StatCard({
     required this.label,
     required this.value,
     required this.sub,
     required this.icon,
-    required this.iconColor,
-    required this.iconBg,
-    this.subColor,
+    required this.color,
+    required this.lightColor,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.surface,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
         boxShadow: AppTheme.cardShadow,
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -390,33 +540,40 @@ class _StatCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label,
-                  style: GoogleFonts.inter(
-                      fontSize: 11, color: AppTheme.textTertiary, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary, fontWeight: FontWeight.w600, letterSpacing: 0.3),
+                ),
+              ),
               Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(color: iconBg, borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, size: 14, color: iconColor),
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                ),
+                child: Icon(icon, size: 15, color: Colors.white),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(value,
-              style: GoogleFonts.inter(
-                  fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-          const SizedBox(height: 3),
-          Text(sub,
-              style: GoogleFonts.inter(
-                  fontSize: 12, color: subColor ?? AppTheme.textTertiary, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: GoogleFonts.inter(fontSize: 28, fontWeight: FontWeight.w800, color: AppTheme.textPrimary, letterSpacing: -1),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            sub,
+            style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
+          ),
         ],
       ),
     );
   }
 }
 
-
 // ─────────────────────────────────────────────
-//  Live Feed
+//  Live Feed Section
 // ─────────────────────────────────────────────
 class _LiveFeedSection extends StatelessWidget {
   final List<CheckInLog> logs;
@@ -427,52 +584,48 @@ class _LiveFeedSection extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
         boxShadow: AppTheme.cardShadow,
+        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
             child: Row(
               children: [
-                Text('Live Activity Feed',
-                    style: GoogleFonts.inter(
-                        fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
-                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppTheme.successLight,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                    color: AppTheme.brandColor,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          color: AppTheme.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text('LIVE',
-                          style: GoogleFonts.inter(
-                              fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.success)),
-                    ],
+                  child: const Icon(Icons.dynamic_feed_rounded, color: Colors.white, size: 16),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Live Activity',
+                    style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
                   ),
                 ),
+                _LiveBadge(),
               ],
             ),
           ),
+          const Divider(height: 1, color: AppTheme.border),
           if (logs.isEmpty)
             Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(vertical: 32),
               child: Center(
-                child: Text('No recent activity',
-                    style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textTertiary)),
+                child: Column(
+                  children: [
+                    Icon(Icons.timeline_rounded, size: 36, color: AppTheme.textTertiary),
+                    const SizedBox(height: 8),
+                    Text('No recent activity', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textTertiary)),
+                  ],
+                ),
               ),
             )
           else
@@ -480,7 +633,7 @@ class _LiveFeedSection extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: logs.length,
-              separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
+              separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.border),
               itemBuilder: (ctx, i) => _FeedItem(log: logs[i]),
             ),
         ],
@@ -489,31 +642,64 @@ class _LiveFeedSection extends StatelessWidget {
   }
 }
 
-class _FeedItem extends StatelessWidget {
+class _LiveBadge extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppTheme.successLight,
+        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        border: Border.all(color: AppTheme.success.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: const BoxDecoration(color: AppTheme.success, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+          Text('LIVE', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: AppTheme.success, letterSpacing: 0.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeedItem extends ConsumerWidget {
   final CheckInLog log;
   const _FeedItem({required this.log});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final isCheckIn = log.isActive;
     final timeStr = DateFormat('h:mm a').format(log.checkInTime);
     final initials = log.studentName.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    final users = ref.watch(usersStreamProvider).value ?? [];
+    final studentProfile = users.cast<UserProfile?>().firstWhere(
+      (u) => u?.id == log.studentId,
+      orElse: () => null,
+    );
+
+    final itemWidget = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
         children: [
-          _AvatarBadge(initials: initials, size: 36, fontSize: 12),
-          const SizedBox(width: 12),
+          _AvatarBadge(initials: initials, size: 38, fontSize: 13),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(log.studentName,
-                    style: GoogleFonts.inter(
-                        fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 Text(
-                  '${isCheckIn ? "checked in to" : "checked out from"} Seat ${log.seatLabel}',
+                  log.studentName,
+                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${isCheckIn ? "Checked in →" : "Checked out ←"} Seat ${log.seatLabel}',
                   style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary),
                 ),
               ],
@@ -523,25 +709,37 @@ class _FeedItem extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: isCheckIn ? AppTheme.successLight : AppTheme.surfaceVariant,
-                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                 ),
-                child: Icon(
-                  isCheckIn ? Icons.login_rounded : Icons.logout_rounded,
-                  size: 12,
-                  color: isCheckIn ? AppTheme.success : AppTheme.textTertiary,
+                child: Text(
+                  isCheckIn ? 'IN' : 'OUT',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: isCheckIn ? AppTheme.success : AppTheme.textTertiary,
+                    letterSpacing: 0.5,
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
-              Text(timeStr,
-                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary)),
+              Text(timeStr, style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary)),
             ],
           ),
         ],
       ),
     );
+
+    if (studentProfile != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => StudentProfileDetailScreen(student: studentProfile))),
+        child: itemWidget,
+      );
+    }
+    return itemWidget;
   }
 }
 
@@ -557,35 +755,34 @@ class _PeakInsightCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        boxShadow: AppTheme.cardShadow,
+        color: const Color(0xFFFFFDF5),
+        borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+        border: Border.all(color: AppTheme.warning.withValues(alpha: 0.2)),
+        boxShadow: AppTheme.softShadow,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppTheme.warningLight,
-              borderRadius: BorderRadius.circular(10),
+              color: AppTheme.warning,
+              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
             ),
-            child: const Icon(Icons.insights_rounded, color: AppTheme.warning, size: 22),
+            child: const Icon(Icons.insights_rounded, color: Colors.white, size: 22),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Peak Usage Window',
-                    style: GoogleFonts.inter(
-                        fontSize: 12, color: AppTheme.textTertiary, fontWeight: FontWeight.w600, letterSpacing: 0.3)),
+                Text(
+                  'PEAK USAGE WINDOW',
+                  style: GoogleFonts.inter(fontSize: 10, color: AppTheme.warningDark, fontWeight: FontWeight.w700, letterSpacing: 0.8),
+                ),
                 const SizedBox(height: 4),
-                Text(peakHour,
-                    style: GoogleFonts.inter(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                Text(peakHour, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
                 const SizedBox(height: 2),
-                Text('Prioritise maintenance before peak hours.',
-                    style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                Text('Schedule maintenance before peak hours.', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
               ],
             ),
           ),
@@ -603,7 +800,7 @@ class _AvatarBadge extends StatelessWidget {
   final double size;
   final double fontSize;
 
-  const _AvatarBadge({required this.initials, this.size = 42, this.fontSize = 15});
+  const _AvatarBadge({required this.initials, this.size = 44, this.fontSize = 16});
 
   @override
   Widget build(BuildContext context) {
@@ -612,16 +809,19 @@ class _AvatarBadge extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         color: AppTheme.brandColor,
-        borderRadius: BorderRadius.circular(size / 3),
+        borderRadius: BorderRadius.circular(size / 3.5),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.brandColor.withValues(alpha: 0.2),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
       child: Center(
         child: Text(
           initials.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
+          style: GoogleFonts.inter(fontSize: fontSize, fontWeight: FontWeight.w700, color: Colors.white),
         ),
       ),
     );
@@ -631,28 +831,27 @@ class _AvatarBadge extends StatelessWidget {
 class _SmallBadge extends StatelessWidget {
   final String label;
   final Color color;
-  const _SmallBadge({required this.label, required this.color});
+  final Color textColor;
+
+  const _SmallBadge({required this.label, required this.color, required this.textColor});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: color,
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
       ),
-      child: Text(
-        label,
-        style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: color),
-      ),
+      child: Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: textColor)),
     );
   }
 }
 
 // ─────────────────────────────────────────────
-//  Financial Analytics
+//  Financial Analytics Card
 // ─────────────────────────────────────────────
-class _FinancialAnalyticsCard extends StatelessWidget {
+class _FinancialAnalyticsCard extends ConsumerWidget {
   final double collectedRevenue;
   final double outstandingDues;
   final double totalEarningPotential;
@@ -670,11 +869,14 @@ class _FinancialAnalyticsCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 0);
+
     return GestureDetector(
       onTap: () {
         _showFinancialDetailsBottomSheet(
           context,
+          ref,
           collectedRevenue: collectedRevenue,
           outstandingDues: outstandingDues,
           totalEarningPotential: totalEarningPotential,
@@ -684,36 +886,67 @@ class _FinancialAnalyticsCard extends StatelessWidget {
         );
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: AppTheme.brandColor,
-          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-          boxShadow: AppTheme.floatingShadow,
+          borderRadius: BorderRadius.circular(AppTheme.radiusXl),
+          boxShadow: AppTheme.softShadow,
+          border: Border.all(color: AppTheme.brandDark.withValues(alpha: 0.1), width: 1),
         ),
-        child: Row(
+        child: Stack(
           children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(Icons.analytics_rounded, color: Colors.white, size: 24),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Financial Analytics',
-                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white)),
-                  const SizedBox(height: 2),
-                  Text('Tap to view business insights & revenue',
-                      style: GoogleFonts.inter(fontSize: 12, color: Colors.white.withValues(alpha: 0.8))),
-                ],
+            Positioned(
+              right: -10,
+              top: -10,
+              child: Container(
+                width: 80,
+                height: 80,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.07),
+                ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: Colors.white),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'REVENUE OVERVIEW',
+                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white.withValues(alpha: 0.7), letterSpacing: 0.8),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        fmt.format(collectedRevenue),
+                        style: GoogleFonts.inter(fontSize: 26, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$paidCount paid · ${fmt.format(outstandingDues)} outstanding',
+                        style: GoogleFonts.inter(fontSize: 12, color: Colors.white.withValues(alpha: 0.8)),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text('Details', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 15),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -722,7 +955,8 @@ class _FinancialAnalyticsCard extends StatelessWidget {
 }
 
 void _showFinancialDetailsBottomSheet(
-  BuildContext context, {
+  BuildContext context,
+  WidgetRef ref, {
   required double collectedRevenue,
   required double outstandingDues,
   required double totalEarningPotential,
@@ -739,9 +973,9 @@ void _showFinancialDetailsBottomSheet(
     backgroundColor: Colors.transparent,
     builder: (ctx) {
       return Container(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
         decoration: const BoxDecoration(
-          color: AppTheme.background,
+          color: AppTheme.surface,
           borderRadius: BorderRadius.only(
             topLeft: Radius.circular(AppTheme.radiusXl),
             topRight: Radius.circular(AppTheme.radiusXl),
@@ -751,6 +985,14 @@ void _showFinancialDetailsBottomSheet(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -762,7 +1004,11 @@ void _showFinancialDetailsBottomSheet(
                   ],
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close_rounded, color: AppTheme.textSecondary),
+                  icon: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppTheme.surfaceVariant, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                    child: const Icon(Icons.close_rounded, color: AppTheme.textSecondary, size: 18),
+                  ),
                   onPressed: () => Navigator.pop(ctx),
                 ),
               ],
@@ -773,19 +1019,19 @@ void _showFinancialDetailsBottomSheet(
               children: [
                 Expanded(
                   child: _MiniFinancialCard(
-                    label: 'Collected Revenue',
+                    label: 'Collected',
                     value: fmt.format(collectedRevenue),
                     sub: '$paidCount paid',
-                    color: AppTheme.success,
+                    gradient: AppTheme.successGradient,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _MiniFinancialCard(
-                    label: 'Outstanding Dues',
+                    label: 'Outstanding',
                     value: fmt.format(outstandingDues),
                     sub: '$dueCount pending',
-                    color: AppTheme.error,
+                    gradient: AppTheme.errorGradient,
                   ),
                 ),
               ],
@@ -793,24 +1039,23 @@ void _showFinancialDetailsBottomSheet(
             const SizedBox(height: 12),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: AppTheme.surface,
+                gradient: AppTheme.brandGradient,
                 borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-                border: Border.all(color: AppTheme.border),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Monthly Earning Potential', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textTertiary, fontWeight: FontWeight.w600)),
+                  Text('Monthly Potential', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: Colors.white.withValues(alpha: 0.8))),
                   const SizedBox(height: 4),
-                  Text(fmt.format(totalEarningPotential), style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: AppTheme.brandColor)),
+                  Text(fmt.format(totalEarningPotential), style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white)),
                   const SizedBox(height: 2),
-                  Text('Based on $activeSeatsCount active physical seats', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                  Text('Based on $activeSeatsCount active seats', style: GoogleFonts.inter(fontSize: 12, color: Colors.white.withValues(alpha: 0.8))),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
             Text('Revenue Distribution', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
             const SizedBox(height: 12),
@@ -820,35 +1065,36 @@ void _showFinancialDetailsBottomSheet(
               unleased: unleasedPotential,
               total: totalEarningPotential > 0 ? totalEarningPotential : 1.0,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
 
-            _RevenueLegend(color: AppTheme.success, label: 'Collected', value: fmt.format(collectedRevenue)),
-            const SizedBox(height: 8),
-            _RevenueLegend(color: AppTheme.error, label: 'Outstanding Dues', value: fmt.format(outstandingDues)),
-            const SizedBox(height: 8),
-            _RevenueLegend(color: AppTheme.border, label: 'Unfilled Potential', value: fmt.format(unleasedPotential)),
-            
-            const SizedBox(height: 32),
-            
+            _RevenueLegend(gradient: AppTheme.successGradient, label: 'Collected', value: fmt.format(collectedRevenue)),
+            const SizedBox(height: 10),
+            _RevenueLegend(gradient: AppTheme.errorGradient, label: 'Outstanding Dues', value: fmt.format(outstandingDues)),
+            const SizedBox(height: 10),
+            _RevenueLegend(
+              gradient: const LinearGradient(colors: [AppTheme.border, AppTheme.borderLight]),
+              label: 'Unfilled Potential',
+              value: fmt.format(unleasedPotential),
+            ),
+            const SizedBox(height: 28),
+
             SizedBox(
               width: double.infinity,
+              height: 52,
               child: ElevatedButton.icon(
                 onPressed: () {
                   Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const FeeManagementScreen()),
-                  );
+                  ref.read(homeTabControllerProvider.notifier).state = 3;
                 },
-                icon: const Icon(Icons.payments_rounded, size: 18),
-                label: const Text('Manage Student Fees'),
+                icon: const Icon(Icons.account_balance_wallet_rounded, size: 18),
+                label: const Text('Manage Fees'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.textPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  backgroundColor: AppTheme.brandColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
                 ),
               ),
             ),
-            const SizedBox(height: 16),
           ],
         ),
       );
@@ -857,16 +1103,14 @@ void _showFinancialDetailsBottomSheet(
 }
 
 class _MiniFinancialCard extends StatelessWidget {
-  final String label;
-  final String value;
-  final String sub;
-  final Color color;
+  final String label, value, sub;
+  final LinearGradient gradient;
 
   const _MiniFinancialCard({
     required this.label,
     required this.value,
     required this.sub,
-    required this.color,
+    required this.gradient,
   });
 
   @override
@@ -874,30 +1118,17 @@ class _MiniFinancialCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        gradient: gradient,
         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        border: Border.all(color: AppTheme.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(label, style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary, fontWeight: FontWeight.w600)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(value, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: color)),
+          Text(label, style: GoogleFonts.inter(fontSize: 11, color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          Text(value, style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
           const SizedBox(height: 4),
-          Text(sub, style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w500)),
+          Text(sub, style: GoogleFonts.inter(fontSize: 11, color: Colors.white.withValues(alpha: 0.8), fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -905,17 +1136,8 @@ class _MiniFinancialCard extends StatelessWidget {
 }
 
 class _StackedRevenueBar extends StatelessWidget {
-  final double collected;
-  final double dues;
-  final double unleased;
-  final double total;
-
-  const _StackedRevenueBar({
-    required this.collected,
-    required this.dues,
-    required this.unleased,
-    required this.total,
-  });
+  final double collected, dues, unleased, total;
+  const _StackedRevenueBar({required this.collected, required this.dues, required this.unleased, required this.total});
 
   @override
   Widget build(BuildContext context) {
@@ -925,7 +1147,7 @@ class _StackedRevenueBar extends StatelessWidget {
     final pctUnleased = unleased / actualTotal;
 
     return Container(
-      height: 12,
+      height: 14,
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppTheme.radiusFull),
@@ -937,12 +1159,16 @@ class _StackedRevenueBar extends StatelessWidget {
           if (pctCollected > 0)
             Expanded(
               flex: (pctCollected * 1000).toInt(),
-              child: Container(color: AppTheme.success),
+              child: Container(
+                decoration: const BoxDecoration(gradient: AppTheme.successGradient),
+              ),
             ),
           if (pctDues > 0)
             Expanded(
               flex: (pctDues * 1000).toInt(),
-              child: Container(color: AppTheme.error),
+              child: Container(
+                decoration: const BoxDecoration(gradient: AppTheme.errorGradient),
+              ),
             ),
           if (pctUnleased > 0)
             Expanded(
@@ -956,11 +1182,9 @@ class _StackedRevenueBar extends StatelessWidget {
 }
 
 class _RevenueLegend extends StatelessWidget {
-  final Color color;
-  final String label;
-  final String value;
-
-  const _RevenueLegend({required this.color, required this.label, required this.value});
+  final LinearGradient gradient;
+  final String label, value;
+  const _RevenueLegend({required this.gradient, required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -969,9 +1193,13 @@ class _RevenueLegend extends StatelessWidget {
       children: [
         Row(
           children: [
-            Container(width: 12, height: 12, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3))),
-            const SizedBox(width: 8),
-            Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textPrimary)),
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(3)),
+            ),
+            const SizedBox(width: 10),
+            Text(label, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500, color: AppTheme.textSecondary)),
           ],
         ),
         Text(value, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),

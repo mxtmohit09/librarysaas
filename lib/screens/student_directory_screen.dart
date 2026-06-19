@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -8,7 +7,9 @@ import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../models/user_profile.dart';
 import '../models/seat.dart';
-import 'seat_map_screen.dart';
+import '../models/subscription_plan.dart';
+import 'seat_selection_screen.dart';
+import 'student_profile_detail_screen.dart';
 
 class StudentDirectoryScreen extends ConsumerStatefulWidget {
   const StudentDirectoryScreen({super.key});
@@ -127,33 +128,101 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
 
   Widget _buildHeader(BuildContext context, int total, int paid, int due, String libId) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-      color: AppTheme.surface,
-      child: Row(
+      decoration: const BoxDecoration(color: AppTheme.brandDark),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+      child: Stack(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Students',
-                    style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.w700, color: AppTheme.textPrimary, letterSpacing: -0.3)),
-                const SizedBox(height: 2),
-                Text('$total registered · $due fees due',
-                    style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
-              ],
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Students',
+                      style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        _HeroChip('$total total', Icons.people_alt_rounded),
+                        const SizedBox(width: 8),
+                        _HeroChip('$paid paid', Icons.check_circle_rounded),
+                        if (due > 0) ...[
+                          const SizedBox(width: 8),
+                          _HeroChip('$due due', Icons.warning_rounded),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _showAddStudentDialog(context, libId),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.person_add_rounded, color: Colors.white, size: 16),
+                      const SizedBox(width: 6),
+                      Text('Add', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: AppTheme.brandLight,
-              borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-            ),
-            child: IconButton(
-              icon: const Icon(Icons.person_add_rounded, color: AppTheme.brandColor, size: 20),
-              onPressed: () {
-                _showAddStudentDialog(context, libId);
-              },
-              tooltip: 'Invite Student',
+        ],
+      ),
+    );
+  }
+
+  void _showStudentAddedDialog(BuildContext context, String studentName) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+        backgroundColor: AppTheme.surface,
+        icon: const Icon(
+          Icons.check_circle_outline_rounded,
+          color: AppTheme.success,
+          size: 48,
+        ),
+        title: Text(
+          'Student Added Successfully',
+          style: GoogleFonts.inter(
+            fontWeight: FontWeight.w800,
+            fontSize: 18,
+            color: AppTheme.textPrimary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          '$studentName has been added to your library directory.',
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            color: AppTheme.textSecondary,
+          ),
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.brandColor,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
+              ),
+              child: const Text('OK'),
             ),
           ),
         ],
@@ -161,8 +230,8 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
     );
   }
 
-  void _showAddStudentDialog(BuildContext context, String libId) {
-    showModalBottomSheet(
+  void _showAddStudentDialog(BuildContext context, String libId) async {
+    final addedName = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -171,6 +240,10 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
         child: _AddStudentBottomSheet(libId: libId),
       ),
     );
+
+    if (addedName != null && mounted) {
+      _showStudentAddedDialog(this.context, addedName);
+    }
   }
 }
 
@@ -188,6 +261,10 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
   final _addressController = TextEditingController();
   bool _isLoading = false;
 
+  SubscriptionPlan? _selectedPlan;
+  bool _isPlanInit = false;
+  Seat? _selectedSeat;
+
   @override
   void dispose() {
     _nameController.dispose();
@@ -200,16 +277,49 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
     final address = _addressController.text.trim();
-    if (name.isEmpty || phone.isEmpty) return;
+    if (name.isEmpty || phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fill in both Name and Phone number.'),
+          backgroundColor: AppTheme.error,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(libraryRepositoryProvider);
-      await repo.addOfflineStudent(name: name, phone: phone, adminLibraryId: widget.libId, address: address.isEmpty ? null : address);
-      if (mounted) Navigator.pop(context);
+      
+      double? feeAmountPaid;
+      if (_selectedPlan != null && _selectedSeat != null) {
+        final config = ref.read(libraryConfigProvider);
+        final seatType = _selectedSeat!.seatType;
+        final basePrice = seatType == 'cabin' ? config.monthlyFeeCabin : (seatType == 'locker' ? config.monthlyFeeLocker : config.monthlyFee);
+        final durationMonths = _selectedPlan!.durationDays / 30.0;
+        final totalBasePrice = basePrice * durationMonths;
+        feeAmountPaid = totalBasePrice - _selectedPlan!.discount;
+      }
+
+      await repo.addOfflineStudent(
+        name: name,
+        phone: phone,
+        adminLibraryId: widget.libId,
+        address: address.isEmpty ? null : address,
+        subscriptionPlanId: _selectedPlan?.id,
+        subscriptionPlanName: _selectedPlan?.name,
+        seatId: _selectedSeat?.id,
+        feeAmountPaid: feeAmountPaid,
+      );
+      if (mounted) Navigator.pop(context, name);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Failed to add student: $e'),
+            backgroundColor: AppTheme.error,
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -218,7 +328,17 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
 
   @override
   Widget build(BuildContext context) {
+    final plansAsync = ref.watch(subscriptionPlansStreamProvider);
+    final plans = plansAsync.value ?? [];
+    final config = ref.watch(libraryConfigProvider);
+
+    if (!_isPlanInit && plans.isNotEmpty) {
+      _selectedPlan = plans.first;
+      _isPlanInit = true;
+    }
+
     return Container(
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
       padding: const EdgeInsets.all(24),
       decoration: const BoxDecoration(
         color: AppTheme.background,
@@ -227,10 +347,11 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
           topRight: Radius.circular(AppTheme.radiusXl),
         ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -287,6 +408,122 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
             ),
           ),
+          const SizedBox(height: 16),
+
+          Text('Assign Seat (Optional)', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () async {
+              final Seat? seat = await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SeatSelectionScreen()),
+              );
+              if (seat != null) {
+                setState(() => _selectedSeat = seat);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                color: AppTheme.surface,
+                border: Border.all(color: AppTheme.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.event_seat_rounded, color: AppTheme.brandColor, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _selectedSeat != null ? 'Seat ${_selectedSeat!.seatLabel} (${_selectedSeat!.seatType.toUpperCase()})' : 'Tap to pick seat from map',
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: _selectedSeat != null ? FontWeight.w600 : FontWeight.normal),
+                    ),
+                  ),
+                  const Icon(Icons.map_rounded, color: AppTheme.brandColor, size: 20),
+                ],
+              ),
+            ),
+          ),
+          if (_selectedSeat == null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Monthly Base Pricing', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _PricePill(icon: Icons.event_seat_rounded, label: 'Normal', price: config.monthlyFee),
+                      _PricePill(icon: Icons.table_restaurant_rounded, label: 'Cabin', price: config.monthlyFeeCabin),
+                      _PricePill(icon: Icons.lock_rounded, label: 'Locker', price: config.monthlyFeeLocker),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => setState(() {
+                  _selectedSeat = null;
+                  _selectedPlan = null;
+                  _isPlanInit = false;
+                }),
+                child: Text('Clear Selection', style: GoogleFonts.inter(color: AppTheme.error, fontSize: 12)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Subscription Plan', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+            const SizedBox(height: 8),
+            plansAsync.when(
+              loading: () => const LinearProgressIndicator(),
+              error: (e, _) => Text('Error loading plans: $e'),
+              data: (planList) {
+                if (planList.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8.0),
+                    child: Text('No plans configured. Go to Configuration to add plans.', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textTertiary, fontStyle: FontStyle.italic)),
+                  );
+                }
+                return DropdownButtonFormField<SubscriptionPlan>(
+                  value: _selectedPlan,
+                  items: planList.map((plan) {
+                    final basePrice = (() {
+                      final seatType = _selectedSeat!.seatType;
+                      return seatType == 'cabin' ? config.monthlyFeeCabin : (seatType == 'locker' ? config.monthlyFeeLocker : config.monthlyFee);
+                    })();
+                    final durationMonths = plan.durationDays / 30.0;
+                    final totalBasePrice = basePrice * durationMonths;
+                    final finalPrice = totalBasePrice - plan.discount;
+                    
+                    return DropdownMenuItem<SubscriptionPlan>(
+                      value: plan,
+                      child: Text('${plan.name} (₹${finalPrice.toStringAsFixed(0)} for ${plan.durationDays} Days)', style: GoogleFonts.inter(fontSize: 14)),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() => _selectedPlan = val);
+                  },
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: AppTheme.surface,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+                  ),
+                );
+              },
+            ),
+          ],
           const SizedBox(height: 32),
           
           SizedBox(
@@ -307,9 +544,32 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
           const SizedBox(height: 16),
         ],
       ),
+      ),
     );
   }
 }
+
+class _PricePill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final double price;
+
+  const _PricePill({required this.icon, required this.label, required this.price});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: AppTheme.brandColor, size: 18),
+        const SizedBox(height: 4),
+        Text(label, style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textSecondary, fontWeight: FontWeight.w500)),
+        Text('₹${price.toStringAsFixed(0)}', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textPrimary, fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
 
 class _StudentCard extends ConsumerWidget {
   final UserProfile student;
@@ -323,168 +583,243 @@ class _StudentCard extends ConsumerWidget {
     final initials = student.name.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join();
     final isPaid = student.feesStatus == 'paid';
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusLg),
-        boxShadow: AppTheme.cardShadow,
-        border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        children: [
-          // Avatar
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppTheme.brandColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                initials.toUpperCase(),
-                style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StudentProfileDetailScreen(student: student),
+          ),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          boxShadow: AppTheme.cardShadow,
+          border: Border.all(color: AppTheme.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            // Top colored stripe for pending
+            if (isAdmin && !student.isApproved)
+              Container(
+                height: 3,
+                color: AppTheme.warning,
+              )
+            else if (student.feesStatus == 'due' && student.isApproved)
+              Container(
+                height: 3,
+                color: AppTheme.error,
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  // Premium Avatar
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: isPaid ? AppTheme.brandColor : (
+                        student.isApproved ? AppTheme.error : AppTheme.warning
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.brandColor.withValues(alpha: 0.2),
+                          blurRadius: 8, offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Text(
+                        initials.toUpperCase(),
+                        style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  // Info
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                student.name,
+                                style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (!student.isApproved)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.warning,
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                                ),
+                                child: Text('PENDING', style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5)),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isPaid ? AppTheme.success : AppTheme.error,
+                                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                                ),
+                                child: Text(
+                                  isPaid ? 'PAID' : 'DUE',
+                                  style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            if (student.studentId != null) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.brandLight,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text('${student.studentId}', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.brandColor)),
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                              child: Text(student.phone, style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                            ),
+                          ],
+                        ),
+                        if (seatLabel != null || student.subscriptionPlanName != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              if (seatLabel != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.surfaceVariant,
+                                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const Icon(Icons.chair_alt_rounded, size: 10, color: AppTheme.textSecondary),
+                                      const SizedBox(width: 3),
+                                      Text('$seatLabel', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              if (student.subscriptionPlanName != null && student.subscriptionPlanName!.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.accentLight,
+                                    borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                                  ),
+                                  child: Text('${student.subscriptionPlanName}', style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w600, color: AppTheme.accent)),
+                                ),
+                            ],
+                          ),
+                        ],
+                        if (student.membershipExpiryDate != null) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.calendar_today_rounded, size: 11,
+                                color: student.membershipExpiryDate!.isBefore(DateTime.now()) ? AppTheme.error : AppTheme.textTertiary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Expires ${DateFormat('MMM d, yyyy').format(student.membershipExpiryDate!)}',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: student.membershipExpiryDate!.isBefore(DateTime.now()) ? AppTheme.error : AppTheme.textTertiary,
+                                  fontWeight: student.membershipExpiryDate!.isBefore(DateTime.now()) ? FontWeight.w600 : FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (isAdmin && !student.isApproved) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8, runSpacing: 8,
+                            children: [
+                              _QuickActionButton(
+                                icon: Icons.check_circle_outline_rounded, color: AppTheme.success,
+                                label: 'Approve', onTap: () => _approveStudent(context, ref, student),
+                              ),
+                              _QuickActionButton(
+                                icon: Icons.cancel_outlined, color: AppTheme.error,
+                                label: 'Reject', onTap: () => _rejectStudent(context, ref, student),
+                              ),
+                            ],
+                          ),
+                        ] else if (isAdmin && (student.feesStatus == 'due' || (student.membershipExpiryDate?.isBefore(DateTime.now().add(const Duration(days: 7))) ?? false))) ...[
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 8, runSpacing: 8,
+                            children: [
+                              _QuickActionButton(
+                                icon: Icons.chat_rounded, color: const Color(0xFF25D366),
+                                label: 'WhatsApp', onTap: () => _sendWhatsApp(context, student),
+                              ),
+                              _QuickActionButton(
+                                icon: Icons.notifications_active_rounded, color: AppTheme.brandColor,
+                                label: 'Notify', onTap: () => _sendAppNotification(context, ref, student),
+                              ),
+                              if (student.feesStatus == 'due')
+                                _QuickActionButton(
+                                  icon: Icons.payments_rounded, color: AppTheme.success,
+                                  label: 'Mark Paid', onTap: () => _toggleFee(context, ref, student),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          // Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(student.name,
-                    style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-                if (student.studentId != null) ...[
-                  const SizedBox(height: 2),
-                  Text('ID: ${student.studentId}',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.brandColor)),
-                ],
-                const SizedBox(height: 2),
-                Text(student.phone,
-                    style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
-                if (seatLabel != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      const Icon(Icons.event_seat_rounded, size: 12, color: AppTheme.textTertiary),
-                      const SizedBox(width: 4),
-                      Text('Seat $seatLabel',
-                          style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textTertiary)),
-                    ],
-                  ),
-                ],
-                if (student.membershipExpiryDate != null) ...[
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.calendar_today_rounded, 
-                        size: 12, 
-                        color: student.membershipExpiryDate!.isBefore(DateTime.now()) ? AppTheme.error : AppTheme.textTertiary
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Expires: ${DateFormat('MMM d, yyyy').format(student.membershipExpiryDate!)}',
-                        style: GoogleFonts.inter(
-                          fontSize: 12, 
-                          color: student.membershipExpiryDate!.isBefore(DateTime.now()) ? AppTheme.error : AppTheme.textTertiary,
-                          fontWeight: student.membershipExpiryDate!.isBefore(DateTime.now()) ? FontWeight.w600 : FontWeight.normal,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (isAdmin && !student.isApproved) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _QuickActionButton(
-                        icon: Icons.check_circle_outline_rounded,
-                        color: AppTheme.success,
-                        label: 'Approve',
-                        onTap: () => _approveStudent(context, ref, student),
-                      ),
-                      _QuickActionButton(
-                        icon: Icons.cancel_outlined,
-                        color: AppTheme.error,
-                        label: 'Reject',
-                        onTap: () => _rejectStudent(context, ref, student),
-                      ),
-                    ],
-                  ),
-                ] else if (isAdmin && (student.feesStatus == 'due' || (student.membershipExpiryDate?.isBefore(DateTime.now().add(const Duration(days: 7))) ?? false))) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _QuickActionButton(
-                        icon: Icons.chat_rounded,
-                        color: const Color(0xFF25D366),
-                        label: 'WhatsApp',
-                        onTap: () => _sendWhatsApp(context, student),
-                      ),
-                      _QuickActionButton(
-                        icon: Icons.notifications_active_rounded,
-                        color: AppTheme.brandColor,
-                        label: 'Notify',
-                        onTap: () => _sendAppNotification(context, ref, student),
-                      ),
-                      if (student.feesStatus == 'due')
-                        _QuickActionButton(
-                          icon: Icons.payments_rounded,
-                          color: AppTheme.success,
-                          label: 'Mark Paid',
-                          onTap: () => _toggleFee(context, ref, student),
-                        ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          // Fee badge + toggle
-          if (student.isApproved)
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: isPaid ? AppTheme.successLight : AppTheme.errorLight,
-                    borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                    border: Border.all(
-                      color: isPaid
-                          ? AppTheme.success.withValues(alpha: 0.3)
-                          : AppTheme.error.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Text(
-                    isPaid ? '✓ Paid' : '! Due',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: isPaid ? AppTheme.success : AppTheme.error,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   void _approveStudent(BuildContext ctx, WidgetRef ref, UserProfile student) {
     final config = ref.read(libraryConfigProvider);
+    final plansAsync = ref.read(subscriptionPlansStreamProvider);
+    final plans = plansAsync.value ?? [];
+
     final TextEditingController feeController = TextEditingController(text: config.monthlyFee.toStringAsFixed(0));
-    
+    SubscriptionPlan? selectedPlan;
     Seat? selectedSeat;
+
+    double getSeatPrice(Seat seat) {
+      final seatType = seat.seatType;
+      return seatType == 'cabin'
+          ? config.monthlyFeeCabin
+          : (seatType == 'locker' ? config.monthlyFeeLocker : config.monthlyFee);
+    }
+
+    if (plans.isNotEmpty) {
+      selectedPlan = plans.first;
+      feeController.text = selectedPlan.effectivePrice.toStringAsFixed(0);
+    }
 
     showDialog(
       context: ctx,
@@ -492,66 +827,128 @@ class _StudentCard extends ConsumerWidget {
         builder: (context, setState) => AlertDialog(
           backgroundColor: AppTheme.surface,
           title: Text('Approve ${student.name}', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Enter initial fee amount to collect:', style: GoogleFonts.inter(fontSize: 14)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: feeController,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  prefixText: '₹ ',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Assign Seat (Optional):', style: GoogleFonts.inter(fontSize: 14)),
-              const SizedBox(height: 8),
-              InkWell(
-                onTap: () async {
-                  final Seat? seat = await Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SeatMapScreen(selectionMode: true)),
-                  );
-                  if (seat != null) {
-                    setState(() => selectedSeat = seat);
-                  }
-                },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: AppTheme.border),
-                    borderRadius: BorderRadius.circular(8),
-                    color: AppTheme.surfaceVariant,
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (plans.isNotEmpty) ...[
+                  Text('Select Subscription Plan:', style: GoogleFonts.inter(fontSize: 14)),
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<SubscriptionPlan>(
+                    value: selectedPlan,
+                    items: plans.map((plan) {
+                      return DropdownMenuItem<SubscriptionPlan>(
+                        value: plan,
+                        child: Text(plan.discount > 0 
+                            ? '${plan.name} (₹${plan.effectivePrice.toStringAsFixed(0)} after ₹${plan.discount.toStringAsFixed(0)} off · ${plan.durationDays} Days)'
+                            : '${plan.name} (₹${plan.price.toStringAsFixed(0)} · ${plan.durationDays} Days)', style: GoogleFonts.inter(fontSize: 13)),
+                      );
+                    }).toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setState(() {
+                          selectedPlan = val;
+                          feeController.text = val.effectivePrice.toStringAsFixed(0);
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: AppTheme.surfaceVariant,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
+                    ),
                   ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.event_seat_rounded, color: AppTheme.brandColor, size: 20),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          selectedSeat != null ? 'Seat ${selectedSeat!.seatLabel}' : 'Tap to pick seat from map',
-                          style: GoogleFonts.inter(fontSize: 14, fontWeight: selectedSeat != null ? FontWeight.w600 : FontWeight.normal),
-                        ),
-                      ),
-                      const Icon(Icons.map_rounded, color: AppTheme.brandColor, size: 20),
-                    ],
+                  const SizedBox(height: 16),
+                ],
+                Text('Enter initial fee amount to collect:', style: GoogleFonts.inter(fontSize: 14)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: feeController,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    prefixText: '₹ ',
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
-              ),
-              if (selectedSeat != null) ...[
+                const SizedBox(height: 16),
+                Text('Assign Seat (Optional):', style: GoogleFonts.inter(fontSize: 14)),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => setState(() => selectedSeat = null),
-                    child: Text('Clear Selection', style: GoogleFonts.inter(color: AppTheme.error, fontSize: 12)),
+                InkWell(
+                  onTap: () async {
+                    final Seat? seat = await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SeatSelectionScreen()),
+                    );
+                    if (seat != null) {
+                      setState(() {
+                        selectedSeat = seat;
+                        feeController.text = getSeatPrice(seat).toStringAsFixed(0);
+                      });
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: AppTheme.border),
+                      borderRadius: BorderRadius.circular(8),
+                      color: AppTheme.surfaceVariant,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.event_seat_rounded, color: AppTheme.brandColor, size: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            selectedSeat != null ? 'Seat ${selectedSeat!.seatLabel}' : 'Tap to pick seat from map',
+                            style: GoogleFonts.inter(fontSize: 14, fontWeight: selectedSeat != null ? FontWeight.w600 : FontWeight.normal),
+                          ),
+                        ),
+                        const Icon(Icons.map_rounded, color: AppTheme.brandColor, size: 20),
+                      ],
+                    ),
                   ),
-                )
+                ),
+                if (selectedSeat != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.brandColor.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppTheme.brandColor.withValues(alpha: 0.15)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Seat Price (${selectedSeat!.seatType.toUpperCase()}):',
+                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w500, color: AppTheme.textSecondary),
+                        ),
+                        Text(
+                          '₹${getSeatPrice(selectedSeat!).toStringAsFixed(0)}',
+                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.brandColor),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => setState(() {
+                        selectedSeat = null;
+                        feeController.text = (selectedPlan != null 
+                            ? selectedPlan!.effectivePrice 
+                            : config.monthlyFee).toStringAsFixed(0);
+                      }),
+                      child: Text('Clear Selection', style: GoogleFonts.inter(color: AppTheme.error, fontSize: 12)),
+                    ),
+                  )
+                ],
               ],
-            ],
+            ),
           ),
           actions: [
             TextButton(
@@ -563,7 +960,14 @@ class _StudentCard extends ConsumerWidget {
               onPressed: () async {
                 final amt = double.tryParse(feeController.text) ?? 0;
                 final repo = ref.read(libraryRepositoryProvider);
-                await repo.approveStudent(student.id, feeAmount: amt, markPaid: false, seatId: selectedSeat?.id);
+                await repo.approveStudent(
+                  student.id,
+                  feeAmount: amt,
+                  markPaid: false,
+                  seatId: selectedSeat?.id,
+                  subscriptionPlanId: selectedPlan?.id,
+                  subscriptionPlanName: selectedPlan?.name,
+                );
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('Due'),
@@ -573,7 +977,14 @@ class _StudentCard extends ConsumerWidget {
               onPressed: () async {
                 final amt = double.tryParse(feeController.text) ?? 0;
                 final repo = ref.read(libraryRepositoryProvider);
-                await repo.approveStudent(student.id, feeAmount: amt, markPaid: true, seatId: selectedSeat?.id);
+                await repo.approveStudent(
+                  student.id,
+                  feeAmount: amt,
+                  markPaid: true,
+                  seatId: selectedSeat?.id,
+                  subscriptionPlanId: selectedPlan?.id,
+                  subscriptionPlanName: selectedPlan?.name,
+                );
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('Deposit'),
@@ -604,6 +1015,56 @@ class _StudentCard extends ConsumerWidget {
               if (context.mounted) Navigator.pop(context);
             },
             child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _deleteStudent(BuildContext ctx, WidgetRef ref, UserProfile student) {
+    showDialog(
+      context: ctx,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppTheme.surface,
+        title: Text('Delete ${student.name}?', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text(
+          'Are you sure you want to permanently delete this student? '
+          'This will remove their profile and clear any assigned or active seats.',
+          style: GoogleFonts.inter(),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text('Cancel', style: GoogleFonts.inter(color: AppTheme.textSecondary)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error, foregroundColor: Colors.white),
+            onPressed: () async {
+              try {
+                final repo = ref.read(libraryRepositoryProvider);
+                await repo.deleteStudent(student.id);
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text('${student.name} deleted successfully.'),
+                      backgroundColor: AppTheme.brandDark,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  Navigator.pop(context);
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    SnackBar(
+                      content: Text('Error deleting student: $e'),
+                      backgroundColor: AppTheme.error,
+                    ),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete'),
           ),
         ],
       ),
@@ -745,6 +1206,32 @@ class _FilterChip extends StatelessWidget {
   }
 }
 
+class _HeroChip extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  const _HeroChip(this.label, this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -752,10 +1239,15 @@ class _EmptyState extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          Icon(Icons.search_off_rounded, size: 48, color: AppTheme.textTertiary.withValues(alpha: 0.5)),
-          const SizedBox(height: 12),
-          Text('No students found',
-              style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600, color: AppTheme.textTertiary)),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: AppTheme.surfaceVariant, shape: BoxShape.circle),
+            child: Icon(Icons.search_off_rounded, size: 36, color: AppTheme.textTertiary),
+          ),
+          const SizedBox(height: 16),
+          Text('No students found', style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+          const SizedBox(height: 4),
+          Text('Try adjusting your search or filters', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
         ],
       ),
     );

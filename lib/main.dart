@@ -10,6 +10,24 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Catch Flutter UI errors and show them on screen
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    return Material(
+      child: Container(
+        color: Colors.red.shade100,
+        padding: const EdgeInsets.all(16),
+        child: SingleChildScrollView(
+          child: Text(
+            details.exceptionAsString() + '\n\n' + (details.stack?.toString() ?? ''),
+            style: const TextStyle(color: Colors.red, fontSize: 14),
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+      ),
+    );
+  };
+
   await dotenv.load(fileName: ".env");
   final prefs = await SharedPreferences.getInstance();
 
@@ -61,11 +79,7 @@ class LibraryApp extends ConsumerWidget {
     return MaterialApp(
       title: config.name,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme.copyWith(
-        colorScheme: AppTheme.lightTheme.colorScheme.copyWith(
-          primary: config.brandColor,
-        ),
-      ),
+      theme: AppTheme.lightTheme,
       home: user == null ? const LoginScreen() : const HomeScreen(),
     );
   }

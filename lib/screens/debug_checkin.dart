@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../repositories/supabase_library_repository.dart';
 import '../providers/providers.dart';
 
 Future<void> debugCheckIn(WidgetRef ref, String seatId, String studentId, String studentName, String studentPhone, String shift, String adminId) async {
-  final repo = ref.read(libraryRepositoryProvider) as SupabaseLibraryRepository;
-  final client = repo.client;
+  final client = Supabase.instance.client;
   final now = DateTime.now().toIso8601String();
 
   print('--- Debug Check-In Started ---');

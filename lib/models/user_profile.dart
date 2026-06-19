@@ -12,6 +12,8 @@ class UserProfile {
   final String? libraryId;
   final String? address;
   final String? studentId;
+  final String? subscriptionPlanId;
+  final String? subscriptionPlanName;
 
   UserProfile({
     required this.id,
@@ -27,6 +29,8 @@ class UserProfile {
     this.libraryId,
     this.address,
     this.studentId,
+    this.subscriptionPlanId,
+    this.subscriptionPlanName,
   }) : joinedDate = joinedDate ?? DateTime.now();
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -48,6 +52,8 @@ class UserProfile {
       libraryId: json['library_id'] as String?,
       address: json['address'] as String?,
       studentId: json['student_id'] as String?,
+      subscriptionPlanId: json['subscription_plan_id'] as String?,
+      subscriptionPlanName: json['subscription_plan_name'] as String?,
     );
   }
 
@@ -66,6 +72,8 @@ class UserProfile {
       'library_id': libraryId,
       'address': address,
       'student_id': studentId,
+      'subscription_plan_id': subscriptionPlanId,
+      'subscription_plan_name': subscriptionPlanName,
     };
   }
 
@@ -81,7 +89,11 @@ class UserProfile {
     DateTime? membershipExpiryDate,
     DateTime? joinedDate,
     List<String>? notifications,
+    String? libraryId,
+    String? address,
     String? studentId,
+    String? subscriptionPlanId,
+    String? subscriptionPlanName,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -94,7 +106,11 @@ class UserProfile {
       membershipExpiryDate: membershipExpiryDate ?? this.membershipExpiryDate,
       joinedDate: joinedDate ?? this.joinedDate,
       notifications: notifications ?? this.notifications,
+      libraryId: libraryId ?? this.libraryId,
+      address: address ?? this.address,
       studentId: studentId ?? this.studentId,
+      subscriptionPlanId: subscriptionPlanId ?? this.subscriptionPlanId,
+      subscriptionPlanName: subscriptionPlanName ?? this.subscriptionPlanName,
     );
   }
 }

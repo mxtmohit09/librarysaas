@@ -5,6 +5,7 @@ class Seat {
   final int rowIndex;
   final int colIndex;
   final bool isBlocked;
+  final String seatType; // 'normal', 'cabin', 'locker'
 
   // ── Permanent Assignment (set by admin) ──
   final String? assignedStudentId;
@@ -27,6 +28,7 @@ class Seat {
     required this.rowIndex,
     required this.colIndex,
     this.isBlocked = false,
+    this.seatType = 'normal',
     this.assignedStudentId,
     this.assignedStudentName,
     this.assignedStudentPhone,
@@ -47,6 +49,7 @@ class Seat {
       rowIndex: json['row_index'] as int,
       colIndex: json['col_index'] as int,
       isBlocked: json['is_blocked'] as bool? ?? false,
+      seatType: json['seat_type'] as String? ?? 'normal',
       assignedStudentId: json['assigned_student_id'] as String?,
       assignedStudentName: json['assigned_student_name'] as String?,
       assignedStudentPhone: json['assigned_student_phone'] as String?,
@@ -63,13 +66,14 @@ class Seat {
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final map = {
       'id': id,
       'floor_id': floorId,
       'seat_label': seatLabel,
       'row_index': rowIndex,
       'col_index': colIndex,
       'is_blocked': isBlocked,
+      'seat_type': seatType,
       'assigned_student_id': assignedStudentId,
       'assigned_student_name': assignedStudentName,
       'assigned_student_phone': assignedStudentPhone,
@@ -81,6 +85,10 @@ class Seat {
       'fees_status': feesStatus,
       'library_id': libraryId,
     };
+    if (id.isEmpty) {
+      map.remove('id');
+    }
+    return map;
   }
 
   /// Seat has a permanent owner assigned by admin
@@ -102,6 +110,7 @@ class Seat {
     int? rowIndex,
     int? colIndex,
     bool? isBlocked,
+    String? seatType,
     String? Function()? assignedStudentId,
     String? Function()? assignedStudentName,
     String? Function()? assignedStudentPhone,
@@ -120,6 +129,7 @@ class Seat {
       rowIndex: rowIndex ?? this.rowIndex,
       colIndex: colIndex ?? this.colIndex,
       isBlocked: isBlocked ?? this.isBlocked,
+      seatType: seatType ?? this.seatType,
       assignedStudentId: assignedStudentId != null ? assignedStudentId() : this.assignedStudentId,
       assignedStudentName: assignedStudentName != null ? assignedStudentName() : this.assignedStudentName,
       assignedStudentPhone: assignedStudentPhone != null ? assignedStudentPhone() : this.assignedStudentPhone,

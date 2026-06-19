@@ -4,6 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../providers/providers.dart';
 import '../theme/app_theme.dart';
+import '../models/user_profile.dart';
+import '../models/fee_payment.dart';
+import 'attendance_history_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -122,6 +125,10 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
 
+                // ── Fee Payment History ──
+                _buildFeeHistoryCard(ref, user.id),
+                const SizedBox(height: 12),
+
                 // ── Quick Actions ──
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -134,7 +141,9 @@ class ProfileScreen extends ConsumerWidget {
                           sub: 'View History',
                           color: AppTheme.info,
                           bgColor: AppTheme.infoLight,
-                          onTap: () => _showAttendance(context, userLogs),
+                          onTap: () {
+                            Navigator.push(context, MaterialPageRoute(builder: (_) => AttendanceHistoryScreen(preloadedLogs: userLogs)));
+                          },
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -282,68 +291,116 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  void _showAttendance(BuildContext context, List<dynamic> userLogs) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppTheme.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppTheme.radiusXl)),
-      ),
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.6,
-        minChildSize: 0.4,
-        maxChildSize: 0.9,
-        builder: (_, scrollController) => Column(
+  Widget _buildFeeHistoryCard(WidgetRef ref, String studentId) {
+    final feePaymentsAsync = ref.watch(feePaymentsStreamProvider(studentId));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+          boxShadow: AppTheme.cardShadow,
+          border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 12),
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppTheme.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'FEE PAYMENT HISTORY',
+                  style: GoogleFonts.inter(
+                      fontSize: 10, fontWeight: FontWeight.w700, color: AppTheme.textTertiary, letterSpacing: 0.5),
+                ),
+                const Icon(Icons.history_edu_rounded, size: 16, color: AppTheme.textTertiary),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-              child: Text(
-                'Attendance History',
-                style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700, color: AppTheme.textPrimary),
+            const SizedBox(height: 12),
+            feePaymentsAsync.when(
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: CircularProgressIndicator(color: AppTheme.brandColor, strokeWidth: 2),
+                ),
               ),
-            ),
-            const Divider(color: AppTheme.border),
-            Expanded(
-              child: userLogs.isEmpty
-                  ? Center(
-                      child: Text('No attendance records found.',
-                          style: GoogleFonts.inter(color: AppTheme.textSecondary)))
-                  : ListView.builder(
-                      controller: scrollController,
-                      itemCount: userLogs.length,
-                      itemBuilder: (ctx, i) {
-                        final log = userLogs[i];
-                        return ListTile(
-                          leading: Container(
+              error: (err, _) {
+                print('Error loading fee history: $err');
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Could not load payment history.',
+                    style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary, fontStyle: FontStyle.italic),
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              },
+              data: (payments) {
+                if (payments.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(
+                      'No payment transactions logged.',
+                      style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary, fontStyle: FontStyle.italic),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: payments.length.clamp(0, 3),
+                  separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
+                  itemBuilder: (context, index) {
+                    final payment = payments[index];
+                    final formattedDate = DateFormat('dd MMM yyyy').format(payment.paidDate);
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        children: [
+                          Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: log.isActive ? AppTheme.successLight : AppTheme.surfaceVariant,
+                              color: AppTheme.successLight,
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: Icon(
-                              log.isActive ? Icons.login_rounded : Icons.logout_rounded,
+                            child: const Icon(
+                              Icons.receipt_long_rounded,
                               size: 16,
-                              color: log.isActive ? AppTheme.success : AppTheme.textTertiary,
+                              color: AppTheme.success,
                             ),
                           ),
-                          title: Text('Seat ${log.seatLabel} - ${log.isActive ? "Active" : "Completed"}',
-                              style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600)),
-                          subtitle: Text(DateFormat('MMM d, yyyy • h:mm a').format(log.checkInTime),
-                              style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
-                        );
-                      },
-                    ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  payment.planName ?? 'Monthly Fee',
+                                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  formattedDate,
+                                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '₹${payment.amount.toStringAsFixed(0)}',
+                            style: GoogleFonts.inter(
+                                fontSize: 14,
+                                color: AppTheme.success,
+                                fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
           ],
         ),
@@ -571,11 +628,17 @@ class _NoSessionCard extends StatelessWidget {
 
 class _MembershipCard extends StatelessWidget {
   final bool isPaid;
-  final dynamic user;
+  final UserProfile user;
   const _MembershipCard({required this.isPaid, required this.user});
 
   @override
   Widget build(BuildContext context) {
+    final hasPlan = user.subscriptionPlanName != null && user.subscriptionPlanName!.isNotEmpty;
+    final expiryText = user.membershipExpiryDate != null
+        ? DateFormat('MMM d, yyyy').format(user.membershipExpiryDate!)
+        : 'N/A';
+    final isExpired = user.membershipExpiryDate != null && user.membershipExpiryDate!.isBefore(DateTime.now());
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -584,46 +647,82 @@ class _MembershipCard extends StatelessWidget {
         boxShadow: AppTheme.cardShadow,
         border: Border.all(color: AppTheme.border.withValues(alpha: 0.5)),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Membership',
-                  style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
-              const SizedBox(height: 4),
-              Text(isPaid ? 'Fees are up to date' : 'Fees are overdue',
-                  style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: isPaid ? AppTheme.success : AppTheme.error)),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Membership',
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                  const SizedBox(height: 4),
+                  Text(isPaid ? (isExpired ? 'Fees paid, but expired' : 'Fees are up to date') : 'Fees are overdue',
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: (isPaid && !isExpired) ? AppTheme.success : AppTheme.error)),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isPaid ? AppTheme.successLight : AppTheme.errorLight,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  border: Border.all(
+                    color: isPaid ? AppTheme.success.withValues(alpha: 0.3) : AppTheme.error.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      isPaid ? Icons.check_circle_rounded : Icons.warning_rounded,
+                      size: 14,
+                      color: isPaid ? AppTheme.success : AppTheme.error,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isPaid ? 'Paid' : 'Due',
+                      style: GoogleFonts.inter(
+                          fontSize: 12, fontWeight: FontWeight.w700,
+                          color: isPaid ? AppTheme.success : AppTheme.error),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: isPaid ? AppTheme.successLight : AppTheme.errorLight,
-              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-              border: Border.all(
-                color: isPaid ? AppTheme.success.withValues(alpha: 0.3) : AppTheme.error.withValues(alpha: 0.3),
+          const SizedBox(height: 16),
+          const Divider(height: 1, color: AppTheme.border),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Subscription Plan',
+                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textTertiary)),
+                  const SizedBox(height: 2),
+                  Text(hasPlan ? user.subscriptionPlanName! : 'No Active Plan',
+                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                ],
               ),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  isPaid ? Icons.check_circle_rounded : Icons.warning_rounded,
-                  size: 14,
-                  color: isPaid ? AppTheme.success : AppTheme.error,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  isPaid ? 'Paid' : 'Due',
-                  style: GoogleFonts.inter(
-                      fontSize: 12, fontWeight: FontWeight.w700,
-                      color: isPaid ? AppTheme.success : AppTheme.error),
-                ),
-              ],
-            ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text('Expiry Date',
+                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: AppTheme.textTertiary)),
+                  const SizedBox(height: 2),
+                  Text(expiryText,
+                      style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: isExpired ? AppTheme.error : AppTheme.textPrimary)),
+                ],
+              ),
+            ],
           ),
         ],
       ),

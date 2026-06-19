@@ -7,6 +7,7 @@ import '../theme/app_theme.dart';
 import '../models/seat.dart';
 import '../models/user_profile.dart';
 import '../models/library_config.dart';
+import 'student_profile_detail_screen.dart';
 
 class SeatMapScreen extends ConsumerStatefulWidget {
   final bool selectionMode;
@@ -85,6 +86,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                         color: AppTheme.surface,
                         borderRadius: BorderRadius.circular(AppTheme.radiusLg),
                         boxShadow: AppTheme.cardShadow,
+                        border: Border.all(color: AppTheme.border),
                       ),
                       padding: const EdgeInsets.all(16),
                       child: SingleChildScrollView(
@@ -112,54 +114,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
           );
         },
       ),
-      floatingActionButton: (!widget.selectionMode && user?.role == 'student')
-          ? seatsAsync.whenOrNull(
-              data: (seats) {
-                final currentUser = user!;
-                final assignedSeats = seats.where((s) => s.assignedStudentId == currentUser.id);
-                final mySeat = assignedSeats.isNotEmpty ? assignedSeats.first : null;
-                
-                if (mySeat != null && mySeat.isOccupied && mySeat.currentStudentId == currentUser.id) {
-                  return FloatingActionButton.extended(
-                    onPressed: () async {
-                      final repo = ref.read(libraryRepositoryProvider);
-                      await repo.checkOut(seatId: mySeat.id, checkedOutByUserId: currentUser.id);
-                    },
-                    backgroundColor: AppTheme.error,
-                    foregroundColor: Colors.white,
-                    icon: const Icon(Icons.logout_rounded),
-                    label: Text(
-                      'Check Out (Seat ${mySeat.seatLabel})',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                    ),
-                  );
-                } else if (mySeat != null && !mySeat.isOccupied) {
-                   return FloatingActionButton.extended(
-                    onPressed: () async {
-                      final repo = ref.read(libraryRepositoryProvider);
-                      await repo.checkIn(
-                        seatId: mySeat.id,
-                        studentId: currentUser.id,
-                        studentName: currentUser.name,
-                        studentPhone: currentUser.phone,
-                        shift: 'full_day',
-                        checkedInByUserId: currentUser.id,
-                      );
-                    },
-                    backgroundColor: AppTheme.success,
-                    foregroundColor: Colors.white,
-                    icon: const Icon(Icons.login_rounded),
-                    label: Text(
-                      'Check In (Seat ${mySeat.seatLabel})',
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                    ),
-                  );
-                } else {
-                  return const SizedBox.shrink();
-                }
-              },
-            )
-          : null,
+      floatingActionButton: _buildFAB(user, isAdmin, seatsAsync),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
@@ -167,118 +122,184 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
   Widget _buildHeader(LibraryConfig config, String activeFloorId, bool isAdmin) {
     final floors = config.floors;
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 48, 20, 0),
-      color: AppTheme.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      decoration: const BoxDecoration(color: AppTheme.brandDark),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      child: Stack(
         children: [
-          Row(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (widget.selectionMode) ...[
-                IconButton(
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  onPressed: () => Navigator.pop(context),
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                widget.selectionMode ? 'Select a Seat' : 'Real-time Seating',
-                style: GoogleFonts.inter(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            widget.selectionMode ? 'Tap an empty seat to assign' : config.floor,
-            style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary),
-          ),
-          
-          if (floors.length > 1)
-            Container(
-              margin: const EdgeInsets.only(top: 16),
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: floors.map((f) {
-                  final isSelected = activeFloorId == f.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(f.floorName),
-                      selected: isSelected,
-                      showCheckmark: false,
-                      onSelected: (val) {
-                        if (val) setState(() => _selectedFloorId = f.id);
-                      },
-                      selectedColor: AppTheme.brandColor,
-                      backgroundColor: AppTheme.surfaceVariant,
-                      labelStyle: GoogleFonts.inter(
-                        color: isSelected ? Colors.white : AppTheme.textSecondary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
+              Row(
+                children: [
+                  if (widget.selectionMode) ...[
+                    GestureDetector(
+                      onTap: () => Navigator.pop(context),
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+                        ),
+                        child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
                       ),
                     ),
-                  );
-                }).toList(),
-              ),
-            ),
-            
-          const SizedBox(height: 16),
-          // Toggle (Admins Only)
-          if (isAdmin)
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: AppTheme.surfaceVariant,
-                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-              ),
-              child: Row(
-                children: [
-                  _ViewToggleBtn(
-                    label: 'Status View',
-                    isActive: !_isFeeView,
-                    onTap: () {
-                      _tabController.animateTo(0);
-                      setState(() => _isFeeView = false);
-                    },
-                  ),
-                  _ViewToggleBtn(
-                    label: 'Fee View',
-                    isActive: _isFeeView,
-                    onTap: () {
-                      _tabController.animateTo(1);
-                      setState(() => _isFeeView = true);
-                    },
+                    const SizedBox(width: 12),
+                  ],
+                  Text(
+                    widget.selectionMode ? 'Select a Seat' : 'Seat Map',
+                    style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
                   ),
                 ],
               ),
-            ),
-          if (isAdmin) const SizedBox(height: 16),
-          const Divider(height: 1, color: AppTheme.border),
+              const SizedBox(height: 4),
+              Text(
+                widget.selectionMode ? 'Tap an empty seat to assign it' : config.floor,
+                style: GoogleFonts.inter(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
+              ),
+
+              if (floors.length > 1)
+                Container(
+                  margin: const EdgeInsets.only(top: 14),
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: floors.map((f) {
+                      final isSelected = activeFloorId == f.id;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _selectedFloorId = f.id),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.15),
+                              borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                            ),
+                            child: Text(
+                              f.floorName,
+                              style: GoogleFonts.inter(
+                                color: isSelected ? AppTheme.brandColor : Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+              const SizedBox(height: 14),
+              // Toggle (Admins Only)
+              if (isAdmin) ...[
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _ViewToggleBtn(
+                        label: 'Live Status',
+                        isActive: !_isFeeView,
+                        onTap: () {
+                          _tabController.animateTo(0);
+                          setState(() => _isFeeView = false);
+                        },
+                      ),
+                      _ViewToggleBtn(
+                        label: 'Fee Status',
+                        isActive: _isFeeView,
+                        onTap: () {
+                          _tabController.animateTo(1);
+                          setState(() => _isFeeView = true);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+            ],
+          ),
         ],
       ),
     );
   }
 
   Widget _buildLegend() {
-    final items = _isFeeView
-        ? [
-            _LegendItem(color: AppTheme.feePaid, label: 'Paid'),
-            _LegendItem(color: AppTheme.feeDue, label: 'Due'),
-            _LegendItem(color: AppTheme.feeInactive, label: 'Inactive', hasBorder: true),
-          ]
-        : [
-            _LegendItem(color: AppTheme.seatEmpty, label: 'Empty', hasBorder: true),
-            _LegendItem(color: AppTheme.seatAssigned, label: 'Assigned (Absent)'),
-            _LegendItem(color: AppTheme.seatOccupied, label: 'Present'),
-          ];
+    final List<_LegendItem> items;
+    if (widget.selectionMode) {
+      items = [
+        const _LegendItem(
+          color: AppTheme.brandLight,
+          label: 'Available (Normal)',
+          borderColor: AppTheme.brandColor,
+          icon: Icons.event_seat_rounded,
+          iconColor: AppTheme.brandColor,
+        ),
+        const _LegendItem(
+          color: AppTheme.accentLight,
+          label: 'Available (Cabin)',
+          borderColor: AppTheme.accent,
+          icon: Icons.table_restaurant_rounded,
+          iconColor: AppTheme.accent,
+        ),
+        const _LegendItem(
+          color: AppTheme.warningLight,
+          label: 'Available (Locker)',
+          borderColor: AppTheme.warning,
+          icon: Icons.lock_rounded,
+          iconColor: AppTheme.warning,
+        ),
+        const _LegendItem(
+          color: AppTheme.surfaceVariant,
+          label: 'Unavailable',
+          borderColor: AppTheme.border,
+          icon: Icons.event_seat_rounded,
+          iconColor: AppTheme.textTertiary,
+        ),
+      ];
+    } else if (_isFeeView) {
+      items = [
+        const _LegendItem(
+          color: AppTheme.feePaid, 
+          label: 'Paid',
+        ),
+        const _LegendItem(
+          color: AppTheme.feeDue, 
+          label: 'Due',
+        ),
+        const _LegendItem(
+          color: AppTheme.feeInactive, 
+          label: 'Inactive', 
+          borderColor: AppTheme.border,
+        ),
+      ];
+    } else {
+      items = [
+        const _LegendItem(
+          color: Colors.transparent,
+          label: 'Not Present / Empty',
+          borderColor: AppTheme.border,
+          icon: Icons.event_seat_rounded,
+          iconColor: AppTheme.textTertiary,
+        ),
+        const _LegendItem(
+          color: AppTheme.seatOccupied,
+          label: 'Present',
+          borderColor: AppTheme.seatOccupied,
+          icon: Icons.event_seat_rounded,
+          iconColor: Colors.white,
+        ),
+      ];
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -295,15 +316,25 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 12,
-                      height: 12,
+                      width: 20,
+                      height: 20,
                       decoration: BoxDecoration(
                         color: item.color,
-                        shape: BoxShape.circle,
-                        border: item.hasBorder
-                            ? Border.all(color: AppTheme.border, width: 1.5)
-                            : null,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: item.borderColor ?? item.color,
+                          width: 1.2,
+                        ),
                       ),
+                      child: item.icon != null
+                          ? Center(
+                              child: Icon(
+                                item.icon,
+                                size: 10,
+                                color: item.iconColor,
+                              ),
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -327,7 +358,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
       children: [
         const SizedBox(width: 32),
         ...List.generate(floor.cols, (c) => Container(
-              width: 44,
+              width: 48,
               margin: const EdgeInsets.symmetric(horizontal: 4),
               child: Center(
                 child: Text(
@@ -373,27 +404,39 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
             
             final dbSeat = seats.firstWhere(
               (s) => s.rowIndex == rowIndex && s.colIndex == c,
-              orElse: () => Seat(
-                id: '',
-                floorId: floor.id,
-                seatLabel: 'R${rowIndex + 1}C${c + 1}',
-                rowIndex: rowIndex,
-                colIndex: c,
-                isBlocked: isBlockedInPlan,
-                libraryId: floor.id,
-              ),
+              orElse: () {
+                int seatNum = 1;
+                for (int r = 0; r <= rowIndex; r++) {
+                  final maxCol = (r == rowIndex) ? c : floor.cols;
+                  for (int col = 0; col < maxCol; col++) {
+                    if (!floor.blockedCells.contains('$r-$col')) {
+                      seatNum++;
+                    }
+                  }
+                }
+                return Seat(
+                  id: '',
+                  floorId: floor.id,
+                  seatLabel: isBlockedInPlan ? 'Blocked' : '$seatNum',
+                  rowIndex: rowIndex,
+                  colIndex: c,
+                  isBlocked: isBlockedInPlan,
+                  libraryId: floor.id,
+                );
+              },
             );
 
             final isBlocked = isBlockedInPlan || dbSeat.isBlocked;
             final seat = dbSeat.copyWith(isBlocked: isBlocked);
 
             return Container(
-              width: 44,
-              height: 44,
+              width: 48,
+              height: 48,
               margin: const EdgeInsets.symmetric(horizontal: 4),
               child: _SeatWidget(
                 seat: seat,
                 isFeeView: _isFeeView,
+                selectionMode: widget.selectionMode,
                 brandColor: ref.watch(libraryConfigProvider).brandColor,
                 onTap: () {
                   if (isBlocked) return;
@@ -407,7 +450,13 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                        ));
                     }
                   } else {
-                    _showSeatBottomSheet(seat, isAdmin, user);
+                    if (_isFeeView) {
+                      _showSeatBottomSheet(seat, isAdmin, user, isLiveStatusView: false);
+                    } else {
+                      if (seat.isOccupied) {
+                        _showSeatBottomSheet(seat, isAdmin, user, isLiveStatusView: true);
+                      }
+                    }
                   }
                 },
               ),
@@ -418,7 +467,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
     );
   }
 
-  void _showSeatBottomSheet(Seat seat, bool isAdmin, UserProfile? user) {
+  void _showSeatBottomSheet(Seat seat, bool isAdmin, UserProfile? user, {required bool isLiveStatusView}) {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -428,8 +477,118 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
         isAdmin: isAdmin,
         currentUser: user,
         isFeeView: _isFeeView,
+        isLiveStatusView: isLiveStatusView,
       ),
     );
+  }
+
+  void _confirmCheckoutAll(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Check Out All Students?'),
+        content: const Text('This will log out all currently checked-in students from their seats. Are you sure?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(context);
+              final user = ref.read(authProvider);
+              if (user != null) {
+                try {
+                  await ref.read(libraryRepositoryProvider).checkoutAll(user.id);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('All students have been checked out.')),
+                    );
+                  }
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.error),
+                    );
+                  }
+                }
+              }
+            },
+            child: const Text('Yes, Check Out All'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget? _buildFAB(UserProfile? user, bool isAdmin, AsyncValue<List<Seat>> seatsAsync) {
+    if (widget.selectionMode) return null;
+    if (isAdmin) {
+      if (_isFeeView) return null;
+      return FloatingActionButton.extended(
+        onPressed: () => _confirmCheckoutAll(context),
+        backgroundColor: AppTheme.surface,
+        foregroundColor: AppTheme.error,
+        icon: const Icon(Icons.clear_all_rounded),
+        label: Text(
+          'Clear All Check-ins',
+          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+        ),
+      );
+    }
+    if (user?.role == 'student') {
+      return seatsAsync.whenOrNull(
+        data: (seats) {
+          final currentUser = user!;
+          final assignedSeats = seats.where((s) => s.assignedStudentId == currentUser.id);
+          final mySeat = assignedSeats.isNotEmpty ? assignedSeats.first : null;
+          
+          if (mySeat != null && mySeat.isOccupied && mySeat.currentStudentId == currentUser.id) {
+            return FloatingActionButton.extended(
+              onPressed: () async {
+                final repo = ref.read(libraryRepositoryProvider);
+                await repo.checkOut(seatId: mySeat.id, checkedOutByUserId: currentUser.id);
+              },
+              backgroundColor: AppTheme.error,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.logout_rounded),
+              label: Text(
+                'Check Out (Seat ${mySeat.seatLabel})',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+            );
+          } else if (mySeat != null && !mySeat.isOccupied) {
+             return FloatingActionButton.extended(
+              onPressed: () async {
+                final repo = ref.read(libraryRepositoryProvider);
+                await repo.checkIn(
+                  seatId: mySeat.id,
+                  studentId: currentUser.id,
+                  studentName: currentUser.name,
+                  studentPhone: currentUser.phone,
+                  shift: 'full_day',
+                  checkedInByUserId: currentUser.id,
+                );
+              },
+              backgroundColor: AppTheme.success,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.login_rounded),
+              label: Text(
+                'Check In (Seat ${mySeat.seatLabel})',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
+            );
+          } else {
+            return const SizedBox.shrink();
+          }
+        },
+      );
+    }
+    return null;
   }
 }
 
@@ -439,30 +598,17 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
 class _SeatWidget extends StatelessWidget {
   final Seat seat;
   final bool isFeeView;
+  final bool selectionMode;
   final VoidCallback onTap;
   final Color brandColor;
 
   const _SeatWidget({
     required this.seat,
     required this.isFeeView,
+    required this.selectionMode,
     required this.onTap,
     required this.brandColor,
   });
-
-  Color get _color {
-    if (isFeeView) {
-      if (!seat.isAssigned && !seat.isBlocked) return AppTheme.feeInactive;
-      if (seat.feesStatus == 'paid') return AppTheme.feePaid;
-      if (seat.feesStatus == 'due') return AppTheme.feeDue;
-      return AppTheme.feeInactive;
-    }
-    if (seat.isBlocked) return Colors.transparent;
-    if (seat.isAssignedPresent) return AppTheme.seatOccupied;
-    if (seat.isAssignedAbsent) return AppTheme.seatAssigned;
-    return AppTheme.seatEmpty;
-  }
-
-  bool get _isEmpty => !seat.isAssigned && !seat.isBlocked;
 
   @override
   Widget build(BuildContext context) {
@@ -470,54 +616,145 @@ class _SeatWidget extends StatelessWidget {
       return Container(
         decoration: BoxDecoration(
           color: Colors.transparent,
-          border: Border.all(color: AppTheme.border.withValues(alpha: 0.3), width: 1),
-          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: AppTheme.border.withValues(alpha: 0.2), width: 1),
+          borderRadius: BorderRadius.circular(8),
         ),
       );
     }
-    final color = _color;
-    final isEmpty = _isEmpty && !isFeeView;
 
-    Widget? child;
-    if (isFeeView) {
-      child = Icon(
-        Icons.event_seat_rounded,
-        color: (seat.isAssigned) ? Colors.white : AppTheme.textTertiary,
-        size: 16,
-      );
-    } else {
-      if (seat.isOccupied) {
-        child = const Icon(Icons.person_rounded, color: Colors.white, size: 16);
-      } else if (seat.isAssignedAbsent) {
-        child = const Icon(Icons.event_seat_rounded, color: Colors.white, size: 16);
+    final isCabin = seat.seatType == 'cabin';
+    final isLocker = seat.seatType == 'locker';
+
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final Color iconColor;
+    final IconData iconData;
+    final List<BoxShadow> shadow;
+
+    // Define the type icon (show correct icons in all modes)
+    final typeIcon = isCabin
+        ? Icons.table_restaurant_rounded
+        : (isLocker ? Icons.lock_rounded : Icons.event_seat_rounded);
+
+    if (selectionMode) {
+      if (seat.isAssigned) {
+        // Unavailable (Assigned/Occupied)
+        bgColor = AppTheme.surfaceVariant;
+        borderColor = AppTheme.border;
+        textColor = AppTheme.textTertiary;
+        iconColor = AppTheme.textTertiary;
+        iconData = typeIcon;
+        shadow = [];
       } else {
-        child = Icon(Icons.event_seat_rounded, color: brandColor, size: 16);
+        // Available (based on type)
+        if (isCabin) {
+          bgColor = AppTheme.accentLight;
+          borderColor = AppTheme.accent;
+          textColor = AppTheme.accent;
+          iconColor = AppTheme.accent;
+        } else if (isLocker) {
+          bgColor = AppTheme.warningLight;
+          borderColor = AppTheme.warning;
+          textColor = AppTheme.warningDark;
+          iconColor = AppTheme.warning;
+        } else {
+          bgColor = AppTheme.brandLight;
+          borderColor = AppTheme.brandColor;
+          textColor = AppTheme.brandDark;
+          iconColor = AppTheme.brandColor;
+        }
+        iconData = typeIcon;
+        shadow = [
+          BoxShadow(
+            color: borderColor.withValues(alpha: 0.15),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ];
+      }
+    } else if (isFeeView) {
+      if (!seat.isAssigned) {
+        bgColor = Colors.transparent;
+        borderColor = AppTheme.border;
+        textColor = AppTheme.textSecondary;
+        iconColor = AppTheme.textTertiary;
+        iconData = typeIcon;
+        shadow = [];
+      } else {
+        final isPaid = seat.feesStatus == 'paid';
+        bgColor = isPaid ? AppTheme.feePaid : AppTheme.feeDue;
+        borderColor = bgColor;
+        textColor = Colors.white;
+        iconColor = Colors.white;
+        iconData = typeIcon;
+        shadow = [
+          BoxShadow(
+            color: bgColor.withValues(alpha: 0.25),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          )
+        ];
+      }
+    } else {
+      final bool isPresent = seat.isOccupied;
+      if (isPresent) {
+        bgColor = AppTheme.seatOccupied;
+        borderColor = AppTheme.seatOccupied;
+        textColor = Colors.white;
+        iconColor = Colors.white;
+        iconData = typeIcon;
+        shadow = [
+          BoxShadow(
+            color: AppTheme.seatOccupied.withValues(alpha: 0.25),
+            blurRadius: 6,
+            offset: const Offset(0, 3),
+          ),
+        ];
+      } else {
+        bgColor = Colors.transparent;
+        borderColor = AppTheme.border;
+        textColor = AppTheme.textSecondary;
+        iconColor = AppTheme.textTertiary;
+        iconData = typeIcon;
+        shadow = [];
       }
     }
 
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 150),
         curve: Curves.easeInOut,
         decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(6),
-          border: isEmpty
-              ? Border.all(color: AppTheme.seatEmptyBorder, width: 1.5)
-              : null,
-          boxShadow: isEmpty
-              ? []
-              : [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.3),
-                    blurRadius: 4,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+          color: bgColor,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: borderColor,
+            width: 1.5,
+          ),
+          boxShadow: shadow,
         ),
-        child: Center(
-          child: child,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              iconData,
+              color: iconColor,
+              size: 14,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              seat.seatLabel,
+              style: GoogleFonts.inter(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );
@@ -532,8 +769,15 @@ class _SeatActionSheet extends ConsumerStatefulWidget {
   final bool isAdmin;
   final UserProfile? currentUser;
   final bool isFeeView;
+  final bool isLiveStatusView;
 
-  const _SeatActionSheet({required this.seat, required this.isAdmin, required this.currentUser, this.isFeeView = false});
+  const _SeatActionSheet({
+    required this.seat,
+    required this.isAdmin,
+    required this.currentUser,
+    this.isFeeView = false,
+    this.isLiveStatusView = false,
+  });
 
   @override
   ConsumerState<_SeatActionSheet> createState() => _SeatActionSheetState();
@@ -558,12 +802,194 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
     }
   }
 
+  String _formatShift(String? shift) {
+    if (shift == null) return 'N/A';
+    switch (shift.toLowerCase()) {
+      case 'morning':
+        return 'Morning Shift';
+      case 'evening':
+        return 'Evening Shift';
+      case 'full_day':
+        return 'Full Day Shift';
+      default:
+        return shift;
+    }
+  }
+
+  Widget _buildDetailTile(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.brandColor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: AppTheme.brandColor, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textTertiary,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                Text(
+                  value,
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final seat = widget.seat;
     final repo = ref.read(libraryRepositoryProvider);
     final user = widget.currentUser;
     final users = ref.watch(usersStreamProvider).value ?? [];
+
+    if (widget.isLiveStatusView) {
+      final liveOccupant = seat.currentStudentId != null 
+          ? users.cast<dynamic>().firstWhere((u) => u.id == seat.currentStudentId, orElse: () => null) 
+          : null;
+      final studentName = seat.currentStudentName ?? liveOccupant?.name ?? 'Someone';
+      final studentPhone = seat.currentStudentPhone ?? liveOccupant?.phone ?? 'N/A';
+      final collegiateId = liveOccupant?.studentId;
+      final checkInTimeStr = seat.checkInTime != null
+          ? DateFormat('h:mm a').format(seat.checkInTime!)
+          : null;
+      final initials = studentName.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join();
+
+      return Container(
+        decoration: const BoxDecoration(
+          color: AppTheme.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+            24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            
+            // Header with Avatar and Student Details
+            Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [AppTheme.brandColor, AppTheme.brandDark],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.brandColor.withValues(alpha: 0.25),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      )
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      initials.toUpperCase(),
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        studentName,
+                        style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: AppTheme.success.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'Live Sitting',
+                          style: GoogleFonts.inter(
+                            color: AppTheme.success,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            
+            const SizedBox(height: 20),
+            const Divider(color: AppTheme.border, height: 1),
+            const SizedBox(height: 12),
+            
+            // Detail Rows
+            _buildDetailTile(Icons.event_seat_rounded, 'Seat Details', 'Seat ${seat.seatLabel} (${seat.seatType.toUpperCase()})'),
+            if (collegiateId != null && collegiateId.isNotEmpty)
+              _buildDetailTile(Icons.badge_rounded, 'Student ID', collegiateId),
+            _buildDetailTile(Icons.phone_rounded, 'Phone Number', studentPhone),
+            if (checkInTimeStr != null)
+              _buildDetailTile(Icons.access_time_filled_rounded, 'Check-in Time', checkInTimeStr),
+            if (seat.shift != null)
+              _buildDetailTile(Icons.schedule_rounded, 'Shift', _formatShift(seat.shift)),
+              
+            const SizedBox(height: 12),
+          ],
+        ),
+      );
+    }
+
     final currentOccupant = seat.assignedStudentId != null 
         ? users.cast<dynamic>().firstWhere((u) => u.id == seat.assignedStudentId, orElse: () => null) 
         : null;
@@ -656,91 +1082,101 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
 
           if (_isLoading)
             const Center(child: CircularProgressIndicator(color: AppTheme.brandColor))
-          else if (widget.isFeeView) ...[
-            if (seat.isAssigned && currentOccupant != null) ...[
-              if (currentOccupant.feesStatus == 'due') ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
-                  child: Text(
-                    currentOccupant.membershipExpiryDate != null 
-                      ? 'Fees pending for ${DateTime.now().difference(currentOccupant.membershipExpiryDate!).inDays} days'
-                      : 'Fees are pending',
-                    style: GoogleFonts.inter(color: AppTheme.error, fontWeight: FontWeight.w600, fontSize: 13),
+          else ...[
+            if (seat.isAssigned) ...[
+              if (currentOccupant != null) ...[
+                if (currentOccupant.feesStatus == 'due') ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.error.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.error.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, color: AppTheme.error, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            currentOccupant.membershipExpiryDate != null 
+                              ? 'Fees pending for ${DateTime.now().difference(currentOccupant.membershipExpiryDate!).inDays} days'
+                              : 'Fees are pending',
+                            style: GoogleFonts.inter(
+                              color: AppTheme.error,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                _ActionButton(
-                  icon: Icons.notifications_active_rounded,
-                  label: 'Send In-App Notification',
-                  color: AppTheme.brandColor,
-                  onTap: () async {
-                    Navigator.pop(context);
-                    await repo.sendNotification(currentOccupant.id, 'Your library fees are pending. Please clear your dues as soon as possible.');
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('In-App Notification sent to ${seat.assignedStudentName}')),
+                  _ActionButton(
+                    icon: Icons.notifications_active_rounded,
+                    label: 'Send In-App Notification',
+                    color: AppTheme.brandColor,
+                    onTap: () async {
+                      Navigator.pop(context);
+                      await repo.sendNotification(
+                        currentOccupant.id,
+                        'Your library fees are pending. Please clear your dues as soon as possible.',
                       );
-                    }
-                  },
-                ),
-              ] else ...[
-                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8.0),
-                  child: Text(
-                    "Fees are up to date.",
-                    style: GoogleFonts.inter(color: AppTheme.success, fontWeight: FontWeight.w600, fontSize: 14),
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('In-App Notification sent to ${seat.assignedStudentName}')),
+                        );
+                      }
+                    },
                   ),
-                ),
-              ]
-            ] else ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8.0),
-                child: Text(
-                  "No student assigned to this seat.",
-                  style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 14),
-                ),
-              ),
-            ]
-          ] else ...[
-            // Student Check-in (for their own seat)
-            if (!seat.isBlocked && seat.isAssignedAbsent && user?.role == 'student' && user?.id == seat.assignedStudentId)
-              _ActionButton(
-                icon: Icons.login_rounded,
-                label: 'Check In Here',
-                color: AppTheme.brandColor,
-                onTap: () => _performAction(() => repo.checkIn(
-                      seatId: seat.id,
-                      studentId: user!.id,
-                      studentName: user.name,
-                      studentPhone: user.phone,
-                      shift: 'full_day',
-                      checkedInByUserId: user.id,
-                    )),
-              ),
+                ] else ...[
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: AppTheme.success.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.success.withValues(alpha: 0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle_outline_rounded, color: AppTheme.success, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "Fees are up to date.",
+                            style: GoogleFonts.inter(
+                              color: AppTheme.success,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
 
-            if (seat.isAssignedPresent &&
-                user?.role == 'student' &&
-                seat.currentStudentId == user?.id)
-              _ActionButton(
-                icon: Icons.logout_rounded,
-                label: 'Check Out',
-                color: AppTheme.error,
-                onTap: () => _performAction(() => repo.checkOut(
-                      seatId: seat.id,
-                      checkedOutByUserId: user!.id,
-                    )),
-              ),
-
-            // Admin actions
-            if (widget.isAdmin) ...[
-              if (!seat.isBlocked && !seat.isAssigned)
-                _ActionButton(
-                  icon: Icons.person_add_rounded,
-                  label: 'Assign Student',
-                  color: AppTheme.brandColor,
-                  onTap: () => _showAssignStudentSheet(),
-                ),
-              if (seat.isAssigned) ...[
+              if (widget.isAdmin) ...[
+                if (currentOccupant != null)
+                  _ActionButton(
+                    icon: Icons.account_circle_rounded,
+                    label: 'View Student Profile',
+                    color: AppTheme.brandDark,
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => StudentProfileDetailScreen(student: currentOccupant as UserProfile),
+                        ),
+                      );
+                    },
+                  ),
                 if (seat.isOccupied)
                   _ActionButton(
                     icon: Icons.logout_rounded,
@@ -768,6 +1204,38 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
                       )),
                 ),
               ],
+            ] else ...[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: AppTheme.textTertiary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.border),
+                ),
+                child: Text(
+                  "No student assigned to this seat.",
+                  style: GoogleFonts.inter(
+                    color: AppTheme.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+              if (widget.isAdmin && !seat.isBlocked) ...[
+                const SizedBox(height: 12),
+                _ActionButton(
+                  icon: Icons.person_add_rounded,
+                  label: 'Assign Student',
+                  color: AppTheme.brandColor,
+                  onTap: () => _showAssignStudentSheet(),
+                ),
+              ],
+            ],
+
+            if (widget.isAdmin) ...[
               const SizedBox(height: 8),
               _ActionButton(
                 icon: seat.isBlocked ? Icons.lock_open_rounded : Icons.block_rounded,
@@ -953,9 +1421,7 @@ class _AssignStudentSheetState extends ConsumerState<_AssignStudentSheet> {
                     leading: Container(
                       width: 38, height: 38,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [AppTheme.brandColor, AppTheme.brandDark],
-                        ),
+                        color: AppTheme.brandColor,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Center(child: Text(initials.toUpperCase(),
@@ -1137,8 +1603,17 @@ class _SwapSeatSheetState extends ConsumerState<_SwapSeatSheet> {
 class _LegendItem {
   final Color color;
   final String label;
-  final bool hasBorder;
-  const _LegendItem({required this.color, required this.label, this.hasBorder = false});
+  final Color? borderColor;
+  final IconData? icon;
+  final Color? iconColor;
+
+  const _LegendItem({
+    required this.color,
+    required this.label,
+    this.borderColor,
+    this.icon,
+    this.iconColor,
+  });
 }
 
 class _ViewToggleBtn extends StatelessWidget {
@@ -1150,25 +1625,22 @@ class _ViewToggleBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 10),
-          decoration: BoxDecoration(
-            color: isActive ? AppTheme.brandColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(AppTheme.radiusSm),
-            boxShadow: isActive ? AppTheme.cardShadow : [],
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isActive ? Colors.white : AppTheme.textSecondary,
-            ),
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: isActive ? AppTheme.brandColor : Colors.white.withValues(alpha: 0.8),
           ),
         ),
       ),
