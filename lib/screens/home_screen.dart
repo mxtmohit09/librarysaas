@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../providers/providers.dart';
@@ -13,6 +14,7 @@ import 'fee_management_screen.dart';
 import 'pending_approval_screen.dart';
 import 'student_dashboard_screen.dart';
 import 'attendance_history_screen.dart';
+import 'pending_verifications_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -118,7 +120,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       children: [
                         Container(
                           padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             color: AppTheme.brandColor,
                             shape: BoxShape.circle,
                           ),
@@ -316,12 +318,21 @@ class _NavItem {
   const _NavItem({required this.icon, required this.activeIcon, required this.label});
 }
 
-class _NotificationBell extends ConsumerWidget {
+class _NotificationBell extends ConsumerStatefulWidget {
   final bool isAdmin;
   final VoidCallback onNavigateToStudents;
 
   const _NotificationBell({required this.isAdmin, required this.onNavigateToStudents});
 
+  @override
+  ConsumerState<_NotificationBell> createState() => _NotificationBellState();
+}
+
+class _NotificationBellState extends ConsumerState<_NotificationBell> {
+  // Track how many items the admin has already seen — badge hides after opening
+  int _adminSeenCount = -1; // -1 = first load, initialise on first build
+
+  // ── Student notification panel ──
   void _showStudentNotifications(BuildContext context, WidgetRef ref, List<String> notifications) {
     showModalBottomSheet(
       context: context,
@@ -339,37 +350,24 @@ class _NotificationBell extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Handle
             Center(
               child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
+                width: 36, height: 4,
+                decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2)),
               ),
             ),
             const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Notifications', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
-                    Text('Your recent updates', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
-                  ],
-                ),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Notifications', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+                  Text('Your recent updates', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
+                ]),
                 if (notifications.isNotEmpty)
                   TextButton(
-                    onPressed: () async {
-                      final repo = ref.read(libraryRepositoryProvider);
-                      final user = ref.read(authProvider);
-                      if (user != null) await repo.clearNotifications(user.id);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    child: Text('Clear All', style: GoogleFonts.inter(color: AppTheme.brandColor, fontWeight: FontWeight.w600)),
+                    onPressed: () { if (ctx.mounted) Navigator.pop(ctx); },
+                    child: Text('Dismiss', style: GoogleFonts.inter(color: AppTheme.brandColor, fontWeight: FontWeight.w600)),
                   ),
               ],
             ),
@@ -377,15 +375,11 @@ class _NotificationBell extends ConsumerWidget {
             if (notifications.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 32),
-                child: Center(
-                  child: Column(
-                    children: [
-                      Icon(Icons.notifications_off_outlined, size: 40, color: AppTheme.textTertiary),
-                      const SizedBox(height: 12),
-                      Text('No new notifications', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 15)),
-                    ],
-                  ),
-                ),
+                child: Center(child: Column(children: [
+                  Icon(Icons.notifications_off_outlined, size: 40, color: AppTheme.textTertiary),
+                  const SizedBox(height: 12),
+                  Text('No new notifications', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 15)),
+                ])),
               )
             else
               ...notifications.map((n) => Container(
@@ -396,20 +390,15 @@ class _NotificationBell extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(AppTheme.radiusMd),
                   border: Border.all(color: AppTheme.brandMid),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.brandColor,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.notifications_rounded, color: Colors.white, size: 16),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(child: Text(n, style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textPrimary))),
-                  ],
-                ),
+                child: Row(children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppTheme.brandColor, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.notifications_rounded, color: Colors.white, size: 16),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text(n, style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textPrimary))),
+                ]),
               )),
           ],
         ),
@@ -417,40 +406,227 @@ class _NotificationBell extends ConsumerWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    int count = 0;
+  // ── Admin notification panel ──
+  void _showAdminNotifications(BuildContext context, List<dynamic> pendingPayments, List<dynamic> pendingApprovals, VoidCallback navigateToStudents) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.5,
+        maxChildSize: 0.85,
+        minChildSize: 0.3,
+        builder: (_, controller) => Container(
+          padding: const EdgeInsets.all(28),
+          decoration: const BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(AppTheme.radiusXl),
+              topRight: Radius.circular(AppTheme.radiusXl),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: Container(
+                width: 36, height: 4,
+                decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2)),
+              )),
+              const SizedBox(height: 20),
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: AppTheme.warningLight, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                  child: const Icon(Icons.notifications_active_rounded, color: AppTheme.warning, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Action Required', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+                  Text('${pendingPayments.length + pendingApprovals.length} item(s) need attention', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                ]),
+              ]),
+              const SizedBox(height: 16),
+              const Divider(color: AppTheme.border),
+              const SizedBox(height: 8),
+              if (pendingPayments.isEmpty && pendingApprovals.isEmpty)
+                Expanded(child: Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.check_circle_outline_rounded, size: 48, color: AppTheme.success),
+                  const SizedBox(height: 12),
+                  Text('All caught up!', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 15)),
+                ])))
+              else
+                Expanded(
+                  child: ListView(
+                    controller: controller,
+                    children: [
+                      // ── Account Approvals ──
+                      if (pendingApprovals.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(children: [
+                            const Icon(Icons.person_add_alt_1_rounded, size: 14, color: AppTheme.textSecondary),
+                            const SizedBox(width: 6),
+                            Text('ACCOUNT APPROVALS', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary, letterSpacing: 0.8)),
+                          ]),
+                        ),
+                        ...pendingApprovals.map((student) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: AppTheme.infoLight, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                              child: const Icon(Icons.person_outline_rounded, color: AppTheme.info, size: 18),
+                            ),
+                            title: Text(student.name, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                            subtitle: Text('Awaiting account approval', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                            trailing: TextButton(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                navigateToStudents();
+                              },
+                              child: Text('Review', style: GoogleFonts.inter(color: AppTheme.info, fontWeight: FontWeight.w600, fontSize: 13)),
+                            ),
+                          ),
+                        )),
+                        if (pendingPayments.isNotEmpty) const Divider(color: AppTheme.border, height: 24),
+                      ],
+                      // ── Payment Verifications ──
+                      if (pendingPayments.isNotEmpty) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(children: [
+                            const Icon(Icons.receipt_long_rounded, size: 14, color: AppTheme.textSecondary),
+                            const SizedBox(width: 6),
+                            Text('PAYMENT VERIFICATIONS', style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.textSecondary, letterSpacing: 0.8)),
+                          ]),
+                        ),
+                        ...pendingPayments.map((req) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(color: AppTheme.warningLight, borderRadius: BorderRadius.circular(AppTheme.radiusSm)),
+                              child: const Icon(Icons.receipt_long_rounded, color: AppTheme.warning, size: 18),
+                            ),
+                            title: Text('${req.studentName} — ₹${req.amount.toStringAsFixed(0)}', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+                            subtitle: Text('${req.planName ?? 'Monthly Fee'} • ${req.formattedDate}', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                            trailing: TextButton(
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                Navigator.push(ctx, MaterialPageRoute(builder: (_) => const PendingVerificationsScreen()));
+                              },
+                              child: Text('Review', style: GoogleFonts.inter(color: AppTheme.brandColor, fontWeight: FontWeight.w600, fontSize: 13)),
+                            ),
+                          ),
+                        )),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
-    if (isAdmin) {
-      final usersAsync = ref.watch(usersStreamProvider);
-      final users = usersAsync.value ?? [];
-      count = users.where((u) => u.role == 'student' && !u.isApproved).length;
-    } else {
-      final user = ref.watch(authProvider);
-      count = user?.notifications.length ?? 0;
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
+    final user = ref.watch(authProvider);
+
+    if (widget.isAdmin) {
+      final pendingPayments = (ref.watch(paymentRequestsStreamProvider).value ?? [])
+          .where((r) => r.status == 'pending').toList();
+      final pendingApprovals = (ref.watch(usersStreamProvider).value ?? [])
+          .where((u) => u.role == 'student' && !u.isApproved).toList();
+      final count = pendingPayments.length + pendingApprovals.length;
+
+      // Initialise seenCount on first load so badge doesn't flash on app start
+      if (_adminSeenCount == -1) {
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _adminSeenCount = count);
+        });
+      }
+
+      final showBadge = count > _adminSeenCount;
+
+      return Stack(
+        alignment: Alignment.center,
+        children: [
+          IconButton(
+            icon: Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: showBadge ? AppTheme.errorLight : AppTheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+              ),
+              child: Icon(
+                showBadge ? Icons.notifications_active_rounded : Icons.notifications_outlined,
+                color: showBadge ? AppTheme.error : AppTheme.textSecondary,
+                size: 16,
+              ),
+            ),
+            tooltip: 'Pending Verifications',
+            onPressed: () {
+              final pp = (ref.read(paymentRequestsStreamProvider).value ?? []).where((r) => r.status == 'pending').toList();
+              final pa = (ref.read(usersStreamProvider).value ?? []).where((u) => u.role == 'student' && !u.isApproved).toList();
+              // Mark as seen — hide badge immediately
+              setState(() => _adminSeenCount = pp.length + pa.length);
+              _showAdminNotifications(context, pp, pa, widget.onNavigateToStudents);
+            },
+          ),
+          if (showBadge)
+            Positioned(
+              right: 4, top: 4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.error,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  (count - _adminSeenCount) > 9 ? '9+' : (count - _adminSeenCount).toString(),
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+        ],
+      );
     }
 
+    // ── Student Bell ──
+    final count = user?.notifications.length ?? 0;
     return Stack(
       alignment: Alignment.center,
       children: [
         IconButton(
-          icon: const Icon(Icons.notifications_outlined, color: AppTheme.textSecondary, size: 22),
+          icon: Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceVariant,
+              borderRadius: BorderRadius.circular(AppTheme.radiusSm),
+            ),
+            child: const Icon(Icons.notifications_outlined, color: AppTheme.textSecondary, size: 16),
+          ),
           tooltip: 'Notifications',
-          onPressed: () {
-            if (isAdmin) {
-              onNavigateToStudents();
-            } else {
-              final user = ref.read(authProvider);
-              if (user != null) {
-                _showStudentNotifications(context, ref, user.notifications);
+          onPressed: () async {
+            final user = ref.read(authProvider);
+            if (user != null) {
+              _showStudentNotifications(context, ref, user.notifications);
+              if (user.notifications.isNotEmpty) {
+                await ref.read(libraryRepositoryProvider).clearNotifications(user.id);
+                ref.invalidate(authProvider);
               }
             }
           },
         ),
         if (count > 0)
           Positioned(
-            right: 10,
-            top: 12,
+            right: 4, top: 4,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
@@ -458,10 +634,7 @@ class _NotificationBell extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                 border: Border.all(color: Colors.white, width: 1.5),
               ),
-              child: Text(
-                count > 9 ? '9+' : count.toString(),
-                style: GoogleFonts.inter(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
-              ),
+              child: Text(count > 9 ? '9+' : count.toString(), style: GoogleFonts.inter(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
             ),
           ),
       ],

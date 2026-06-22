@@ -36,9 +36,9 @@ class CheckInLog {
       studentId: json['student_id'] as String,
       studentName: json['student_name'] as String,
       studentPhone: json['student_phone'] as String,
-      checkInTime: DateTime.parse(json['check_in_time'] as String),
+      checkInTime: DateTime.parse(json['check_in_time'] as String).toLocal(),
       checkOutTime: json['check_out_time'] != null 
-          ? DateTime.parse(json['check_out_time'] as String) 
+          ? DateTime.parse(json['check_out_time'] as String).toLocal() 
           : null,
       checkedInByName: json['checked_in_by_name'] as String,
       checkedOutByName: json['checked_out_by_name'] as String?,
@@ -55,8 +55,8 @@ class CheckInLog {
       'student_id': studentId,
       'student_name': studentName,
       'student_phone': studentPhone,
-      'check_in_time': checkInTime.toIso8601String(),
-      'check_out_time': checkOutTime?.toIso8601String(),
+      'check_in_time': checkInTime.toUtc().toIso8601String(),
+      'check_out_time': checkOutTime?.toUtc().toIso8601String(),
       'checked_in_by_name': checkedInByName,
       'checked_out_by_name': checkedOutByName,
       'action': action,

@@ -21,6 +21,7 @@ class StudentDirectoryScreen extends ConsumerStatefulWidget {
 class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen> {
   String _search = '';
   String _filter = 'all'; // 'all', 'paid', 'due'
+  String? _selectedPlanId;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +29,8 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
     final seatsAsync = ref.watch(seatsStreamProvider);
     final seats = seatsAsync.value ?? [];
     final adminUser = ref.watch(authProvider);
+    final plansAsync = ref.watch(subscriptionPlansStreamProvider);
+    final plans = plansAsync.value ?? [];
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -35,26 +38,32 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
         loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.brandColor)),
         error: (e, _) => Center(child: Text('Error: $e')),
         data: (users) {
-          final students = users.where((u) => u.role == 'student').toList();
-          final filtered = students.where((u) {
+          final activeApproved = users.where((u) => u.role == 'student' && !u.isInactive && u.isApproved).toList();
+          final pendingStudents = users.where((u) => u.role == 'student' && !u.isInactive && !u.isApproved).toList();
+          final inactiveStudents = users.where((u) => u.role == 'student' && u.isInactive).toList();
+          
+          final sourceList = _filter == 'all' 
+              ? activeApproved 
+              : (_filter == 'pending' ? pendingStudents : inactiveStudents);
+
+          final filtered = sourceList.where((u) {
+            if (_selectedPlanId != null && u.subscriptionPlanId != _selectedPlanId) return false;
             final matchSearch = _search.isEmpty ||
                 u.name.toLowerCase().contains(_search.toLowerCase()) ||
                 u.phone.contains(_search) ||
                 (u.studentId != null && u.studentId!.toLowerCase().contains(_search.toLowerCase())) ||
                 u.email.toLowerCase().contains(_search.toLowerCase());
-            final matchFilter = _filter == 'all' || 
-                (_filter == 'pending' ? !u.isApproved : (u.feesStatus == _filter && u.isApproved));
-            return matchSearch && matchFilter;
+            return matchSearch;
           }).toList();
 
-          final paidCount = students.where((u) => u.feesStatus == 'paid' && u.isApproved).length;
-          final dueCount = students.where((u) => u.feesStatus == 'due' && u.isApproved).length;
-          final pendingCount = students.where((u) => !u.isApproved).length;
+          final activeCount = activeApproved.where((u) => _selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId).length;
+          final pendingCount = pendingStudents.where((u) => _selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId).length;
+          final inactiveCount = inactiveStudents.where((u) => _selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId).length;
 
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
-                child: _buildHeader(context, students.length, paidCount, dueCount, adminUser?.libraryId ?? 'N/A'),
+                child: _buildHeader(context, adminUser?.libraryId ?? 'N/A'),
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
@@ -85,18 +94,75 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
                       ),
                     ),
                     const SizedBox(height: 12),
+                    // Plan Filter Chips
+                    if (plans.isNotEmpty) ...[
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            ChoiceChip(
+                              label: const Text('All Plans'),
+                              selected: _selectedPlanId == null,
+                              onSelected: (selected) {
+                                if (selected) setState(() => _selectedPlanId = null);
+                              },
+                              showCheckmark: false,
+                              labelStyle: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _selectedPlanId == null ? Colors.white : AppTheme.textSecondary,
+                              ),
+                              backgroundColor: AppTheme.surface,
+                              selectedColor: AppTheme.brandColor,
+                              side: BorderSide(color: _selectedPlanId == null ? AppTheme.brandColor : AppTheme.border),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusFull)),
+                            ),
+                            ...plans.map((plan) {
+                              final isSelected = _selectedPlanId == plan.id;
+                              return Padding(
+                                padding: const EdgeInsets.only(left: 8),
+                                child: ChoiceChip(
+                                  label: Text(plan.name),
+                                  selected: isSelected,
+                                  onSelected: (selected) {
+                                    setState(() {
+                                      if (selected) {
+                                        _selectedPlanId = plan.id;
+                                      } else {
+                                        _selectedPlanId = null;
+                                      }
+                                    });
+                                  },
+                                  showCheckmark: false,
+                                  labelStyle: GoogleFonts.inter(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: isSelected ? Colors.white : AppTheme.textSecondary,
+                                  ),
+                                  backgroundColor: AppTheme.surface,
+                                  selectedColor: AppTheme.brandColor,
+                                  side: BorderSide(color: isSelected ? AppTheme.brandColor : AppTheme.border),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusFull)),
+                                ),
+                              );
+                            }),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     // Filter chips
                     Row(
                       children: [
-                        _FilterChip(label: 'All (${students.length})', value: 'all', current: _filter, onTap: (v) => setState(() => _filter = v)),
+                        _FilterChip(label: 'Active ($activeCount)', value: 'all', current: _filter, onTap: (v) => setState(() => _filter = v)),
                         const SizedBox(width: 8),
                         if (pendingCount > 0) ...[
                           _FilterChip(label: 'Pending ($pendingCount)', value: 'pending', current: _filter, onTap: (v) => setState(() => _filter = v), color: AppTheme.warning),
                           const SizedBox(width: 8),
                         ],
-                        _FilterChip(label: 'Paid ($paidCount)', value: 'paid', current: _filter, onTap: (v) => setState(() => _filter = v), color: AppTheme.success),
-                        const SizedBox(width: 8),
-                        _FilterChip(label: 'Due ($dueCount)', value: 'due', current: _filter, onTap: (v) => setState(() => _filter = v), color: AppTheme.error),
+                        if (inactiveCount > 0) ...[
+                          _FilterChip(label: 'Inactive ($inactiveCount)', value: 'inactive', current: _filter, onTap: (v) => setState(() => _filter = v), color: Colors.grey),
+                        ],
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -126,7 +192,7 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
     );
   }
 
-  Widget _buildHeader(BuildContext context, int total, int paid, int due, String libId) {
+  Widget _buildHeader(BuildContext context, String libId) {
     return Container(
       decoration: const BoxDecoration(color: AppTheme.brandDark),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
@@ -142,18 +208,6 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
                       'Students',
                       style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        _HeroChip('$total total', Icons.people_alt_rounded),
-                        const SizedBox(width: 8),
-                        _HeroChip('$paid paid', Icons.check_circle_rounded),
-                        if (due > 0) ...[
-                          const SizedBox(width: 8),
-                          _HeroChip('$due due', Icons.warning_rounded),
-                        ],
-                      ],
-                    ),
                   ],
                 ),
               ),
@@ -162,9 +216,9 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: const Color(0x33FFFFFF),
                     borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    border: Border.all(color: const Color(0x33FFFFFF)),
                   ),
                   child: Row(
                     children: [
@@ -182,7 +236,7 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
     );
   }
 
-  void _showStudentAddedDialog(BuildContext context, String studentName) {
+  void _showStudentAddedDialog(BuildContext context, String studentName, String email, String password) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -202,14 +256,36 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
           ),
           textAlign: TextAlign.center,
         ),
-        content: Text(
-          '$studentName has been added to your library directory.',
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            color: AppTheme.textSecondary,
+        content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '$studentName has been added to your library directory.',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: AppTheme.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceVariant,
+                  borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Login Credentials:', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textPrimary)),
+                    const SizedBox(height: 8),
+                    SelectableText('Email: $email', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
+                    SelectableText('Password: $password', style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary)),
+                  ],
+                ),
+              ),
+            ],
           ),
-          textAlign: TextAlign.center,
-        ),
         actions: [
           SizedBox(
             width: double.infinity,
@@ -231,7 +307,7 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
   }
 
   void _showAddStudentDialog(BuildContext context, String libId) async {
-    final addedName = await showModalBottomSheet<String>(
+    final result = await showModalBottomSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -241,8 +317,8 @@ class _StudentDirectoryScreenState extends ConsumerState<StudentDirectoryScreen>
       ),
     );
 
-    if (addedName != null && mounted) {
-      _showStudentAddedDialog(this.context, addedName);
+    if (result != null && mounted) {
+      _showStudentAddedDialog(this.context, result['name']!, result['email']!, result['password']!);
     }
   }
 }
@@ -264,6 +340,7 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
   SubscriptionPlan? _selectedPlan;
   bool _isPlanInit = false;
   Seat? _selectedSeat;
+  DateTime? _selectedDob;
 
   @override
   void dispose() {
@@ -277,10 +354,10 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
     final name = _nameController.text.trim();
     final phone = _phoneController.text.trim();
     final address = _addressController.text.trim();
-    if (name.isEmpty || phone.isEmpty) {
+    if (name.isEmpty || phone.isEmpty || _selectedDob == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please fill in both Name and Phone number.'),
+          content: Text('Please fill in Name, Phone number, and Date of Birth.'),
           backgroundColor: AppTheme.error,
         ),
       );
@@ -290,10 +367,10 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
     setState(() => _isLoading = true);
     try {
       final repo = ref.read(libraryRepositoryProvider);
+      final config = ref.read(libraryConfigProvider);
       
       double? feeAmountPaid;
       if (_selectedPlan != null && _selectedSeat != null) {
-        final config = ref.read(libraryConfigProvider);
         final seatType = _selectedSeat!.seatType;
         final basePrice = seatType == 'cabin' ? config.monthlyFeeCabin : (seatType == 'locker' ? config.monthlyFeeLocker : config.monthlyFee);
         final durationMonths = _selectedPlan!.durationDays / 30.0;
@@ -301,17 +378,25 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
         feeAmountPaid = totalBasePrice - _selectedPlan!.discount;
       }
 
-      await repo.addOfflineStudent(
+      final result = await repo.addOfflineStudent(
         name: name,
         phone: phone,
         adminLibraryId: widget.libId,
+        dob: _selectedDob!,
+        libraryName: config.name,
         address: address.isEmpty ? null : address,
         subscriptionPlanId: _selectedPlan?.id,
         subscriptionPlanName: _selectedPlan?.name,
         seatId: _selectedSeat?.id,
         feeAmountPaid: feeAmountPaid,
       );
-      if (mounted) Navigator.pop(context, name);
+      if (mounted) {
+        Navigator.pop(context, {
+          'name': name,
+          'email': result['email'] ?? '',
+          'password': result['password'] ?? '',
+        });
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -379,6 +464,43 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
               filled: true,
               fillColor: AppTheme.surface,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd), borderSide: BorderSide.none),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          Text('Date of Birth', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textSecondary)),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () async {
+              final picked = await showDatePicker(
+                context: context,
+                initialDate: DateTime.now().subtract(const Duration(days: 365 * 18)),
+                firstDate: DateTime(1950),
+                lastDate: DateTime.now(),
+              );
+              if (picked != null) {
+                setState(() => _selectedDob = picked);
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                color: AppTheme.surface,
+                border: Border.all(color: AppTheme.border),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.cake_rounded, color: AppTheme.brandColor, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _selectedDob != null ? DateFormat('dd MMM yyyy').format(_selectedDob!) : 'Select Date of Birth',
+                      style: GoogleFonts.inter(fontSize: 14, fontWeight: _selectedDob != null ? FontWeight.w600 : FontWeight.normal),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -496,7 +618,7 @@ class _AddStudentBottomSheetState extends ConsumerState<_AddStudentBottomSheet> 
                   );
                 }
                 return DropdownButtonFormField<SubscriptionPlan>(
-                  value: _selectedPlan,
+                  initialValue: _selectedPlan,
                   items: planList.map((plan) {
                     final basePrice = (() {
                       final seatType = _selectedSeat!.seatType;
@@ -581,7 +703,8 @@ class _StudentCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final initials = student.name.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join();
-    final isPaid = student.feesStatus == 'paid';
+    final isInactive = student.isInactive;
+    final isPaid = student.feesStatus == 'paid' && !isInactive;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -605,7 +728,12 @@ class _StudentCard extends ConsumerWidget {
         child: Column(
           children: [
             // Top colored stripe for pending
-            if (isAdmin && !student.isApproved)
+            if (isInactive)
+              Container(
+                height: 3,
+                color: Colors.grey,
+              )
+            else if (isAdmin && !student.isApproved)
               Container(
                 height: 3,
                 color: AppTheme.warning,
@@ -624,9 +752,9 @@ class _StudentCard extends ConsumerWidget {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: isPaid ? AppTheme.brandColor : (
+                      color: isInactive ? Colors.grey : (isPaid ? AppTheme.brandColor : (
                         student.isApproved ? AppTheme.error : AppTheme.warning
-                      ),
+                      )),
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
@@ -670,11 +798,11 @@ class _StudentCard extends ConsumerWidget {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: isPaid ? AppTheme.success : AppTheme.error,
+                                  color: isInactive ? Colors.grey : (isPaid ? AppTheme.success : AppTheme.error),
                                   borderRadius: BorderRadius.circular(AppTheme.radiusFull),
                                 ),
                                 child: Text(
-                                  isPaid ? 'PAID' : 'DUE',
+                                  isInactive ? 'INACTIVE' : (isPaid ? 'PAID' : 'DUE'),
                                   style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5),
                                 ),
                               ),
@@ -816,9 +944,17 @@ class _StudentCard extends ConsumerWidget {
           : (seatType == 'locker' ? config.monthlyFeeLocker : config.monthlyFee);
     }
 
+    double getCalculatedFee(Seat? seat, SubscriptionPlan? plan) {
+      final base = seat != null ? getSeatPrice(seat) : config.monthlyFee;
+      if (plan != null) {
+        return plan.getDynamicPrice(base);
+      }
+      return base;
+    }
+
     if (plans.isNotEmpty) {
       selectedPlan = plans.first;
-      feeController.text = selectedPlan.effectivePrice.toStringAsFixed(0);
+      feeController.text = getCalculatedFee(selectedSeat, selectedPlan).toStringAsFixed(0);
     }
 
     showDialog(
@@ -836,20 +972,21 @@ class _StudentCard extends ConsumerWidget {
                   Text('Select Subscription Plan:', style: GoogleFonts.inter(fontSize: 14)),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<SubscriptionPlan>(
-                    value: selectedPlan,
+                    initialValue: selectedPlan,
                     items: plans.map((plan) {
+                      final dynamicPrice = getCalculatedFee(selectedSeat, plan);
                       return DropdownMenuItem<SubscriptionPlan>(
                         value: plan,
                         child: Text(plan.discount > 0 
-                            ? '${plan.name} (₹${plan.effectivePrice.toStringAsFixed(0)} after ₹${plan.discount.toStringAsFixed(0)} off · ${plan.durationDays} Days)'
-                            : '${plan.name} (₹${plan.price.toStringAsFixed(0)} · ${plan.durationDays} Days)', style: GoogleFonts.inter(fontSize: 13)),
+                            ? '${plan.name} (₹${dynamicPrice.toStringAsFixed(0)} after ₹${plan.discount.toStringAsFixed(0)} off · ${plan.durationDays ~/ 30} Month${(plan.durationDays ~/ 30) > 1 ? 's' : ''})'
+                            : '${plan.name} (₹${dynamicPrice.toStringAsFixed(0)} · ${plan.durationDays ~/ 30} Month${(plan.durationDays ~/ 30) > 1 ? 's' : ''})', style: GoogleFonts.inter(fontSize: 13)),
                       );
                     }).toList(),
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
                           selectedPlan = val;
-                          feeController.text = val.effectivePrice.toStringAsFixed(0);
+                          feeController.text = getCalculatedFee(selectedSeat, val).toStringAsFixed(0);
                         });
                       }
                     },
@@ -884,7 +1021,7 @@ class _StudentCard extends ConsumerWidget {
                     if (seat != null) {
                       setState(() {
                         selectedSeat = seat;
-                        feeController.text = getSeatPrice(seat).toStringAsFixed(0);
+                        feeController.text = getCalculatedFee(seat, selectedPlan).toStringAsFixed(0);
                       });
                     }
                   },
@@ -939,9 +1076,7 @@ class _StudentCard extends ConsumerWidget {
                     child: TextButton(
                       onPressed: () => setState(() {
                         selectedSeat = null;
-                        feeController.text = (selectedPlan != null 
-                            ? selectedPlan!.effectivePrice 
-                            : config.monthlyFee).toStringAsFixed(0);
+                        feeController.text = getCalculatedFee(null, selectedPlan).toStringAsFixed(0);
                       }),
                       child: Text('Clear Selection', style: GoogleFonts.inter(color: AppTheme.error, fontSize: 12)),
                     ),
@@ -1015,56 +1150,6 @@ class _StudentCard extends ConsumerWidget {
               if (context.mounted) Navigator.pop(context);
             },
             child: const Text('Reject'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _deleteStudent(BuildContext ctx, WidgetRef ref, UserProfile student) {
-    showDialog(
-      context: ctx,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppTheme.surface,
-        title: Text('Delete ${student.name}?', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
-        content: Text(
-          'Are you sure you want to permanently delete this student? '
-          'This will remove their profile and clear any assigned or active seats.',
-          style: GoogleFonts.inter(),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text('Cancel', style: GoogleFonts.inter(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error, foregroundColor: Colors.white),
-            onPressed: () async {
-              try {
-                final repo = ref.read(libraryRepositoryProvider);
-                await repo.deleteStudent(student.id);
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text('${student.name} deleted successfully.'),
-                      backgroundColor: AppTheme.brandDark,
-                    ),
-                  );
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  Navigator.pop(context);
-                  ScaffoldMessenger.of(ctx).showSnackBar(
-                    SnackBar(
-                      content: Text('Error deleting student: $e'),
-                      backgroundColor: AppTheme.error,
-                    ),
-                  );
-                }
-              }
-            },
-            child: const Text('Delete'),
           ),
         ],
       ),
@@ -1201,32 +1286,6 @@ class _FilterChip extends StatelessWidget {
             color: isActive ? Colors.white : AppTheme.textSecondary,
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _HeroChip extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  const _HeroChip(this.label, this.icon);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 11, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(label, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white)),
-        ],
       ),
     );
   }

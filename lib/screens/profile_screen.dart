@@ -5,7 +5,12 @@ import 'package:intl/intl.dart';
 import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../models/user_profile.dart';
-import '../models/fee_payment.dart';
+import '../models/library_config.dart';
+import '../models/subscription_plan.dart';
+import '../models/seat.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+
 import 'attendance_history_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -215,6 +220,43 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
 
+                // ── Pending Verification Notice ──
+                Consumer(builder: (ctx, ref, _) {
+                  final requestsAsync = ref.watch(paymentRequestsStreamProvider);
+                  final requests = requestsAsync.value ?? [];
+                  final myPending = requests.where((r) => r.studentId == user.id && r.status == 'pending').toList();
+                  if (myPending.isNotEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppTheme.warningLight,
+                          borderRadius: BorderRadius.circular(AppTheme.radiusLg),
+                          border: Border.all(color: AppTheme.warning.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.access_time_rounded, color: AppTheme.warning, size: 20),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Payment Pending Verification', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.warning)),
+                                  const SizedBox(height: 4),
+                                  Text('Your uploaded screenshot is under review. Please allow up to 5 hours.', style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textPrimary)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return const SizedBox.shrink();
+                }),
+
                 // ── Recent Activity ──
                 if (recentLogs.isNotEmpty) ...[
                   Padding(
@@ -293,6 +335,8 @@ class ProfileScreen extends ConsumerWidget {
 
   Widget _buildFeeHistoryCard(WidgetRef ref, String studentId) {
     final feePaymentsAsync = ref.watch(feePaymentsStreamProvider(studentId));
+    final paymentRequestsAsync = ref.watch(paymentRequestsStreamProvider);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
@@ -326,7 +370,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               error: (err, _) {
-                print('Error loading fee history: $err');
+                debugPrint('Error loading fee history: $err');
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
@@ -337,7 +381,11 @@ class ProfileScreen extends ConsumerWidget {
                 );
               },
               data: (payments) {
-                if (payments.isEmpty) {
+                final pendingReqs = (paymentRequestsAsync.value ?? [])
+                    .where((r) => r.studentId == studentId && r.status == 'pending')
+                    .toList();
+
+                if (payments.isEmpty && pendingReqs.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(
@@ -347,58 +395,120 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   );
                 }
-                return ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: payments.length.clamp(0, 3),
-                  separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
-                  itemBuilder: (context, index) {
-                    final payment = payments[index];
-                    final formattedDate = DateFormat('dd MMM yyyy').format(payment.paidDate);
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.successLight,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Icon(
-                              Icons.receipt_long_rounded,
-                              size: 16,
-                              color: AppTheme.success,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                return Column(
+                  children: [
+                    if (pendingReqs.isNotEmpty)
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: pendingReqs.length,
+                        separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
+                        itemBuilder: (context, index) {
+                          final req = pendingReqs[index];
+                          final formattedDate = DateFormat('dd MMM yyyy').format(req.createdAt);
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            child: Row(
                               children: [
-                                Text(
-                                  payment.planName ?? 'Monthly Fee',
-                                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.warningLight,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Icon(
+                                    Icons.pending_actions_rounded,
+                                    size: 16,
+                                    color: AppTheme.warning,
+                                  ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Pending: ${req.planName ?? 'Monthly Fee'}',
+                                        style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Submitted $formattedDate',
+                                        style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                                 Text(
-                                  formattedDate,
-                                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary),
+                                  '₹${req.amount.toStringAsFixed(0)}',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      color: AppTheme.textSecondary,
+                                      fontWeight: FontWeight.w600),
                                 ),
                               ],
                             ),
-                          ),
-                          Text(
-                            '₹${payment.amount.toStringAsFixed(0)}',
-                            style: GoogleFonts.inter(
-                                fontSize: 14,
-                                color: AppTheme.success,
-                                fontWeight: FontWeight.w700),
-                          ),
-                        ],
+                          );
+                        },
                       ),
-                    );
-                  },
+                    if (pendingReqs.isNotEmpty && payments.isNotEmpty)
+                      const Divider(height: 24, color: AppTheme.border),
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: payments.length.clamp(0, 5),
+                      separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
+                      itemBuilder: (context, index) {
+                        final payment = payments[index];
+                        final formattedDate = DateFormat('dd MMM yyyy').format(payment.paidDate);
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.successLight,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.receipt_long_rounded,
+                                  size: 16,
+                                  color: AppTheme.success,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      payment.planName ?? 'Monthly Fee',
+                                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      payment.requestedAt != null
+                                          ? 'Req: ${DateFormat('dd MMM yyyy, h:mm a').format(payment.requestedAt!)}\nAppr: $formattedDate'
+                                          : formattedDate,
+                                      style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '₹${payment.amount.toStringAsFixed(0)}',
+                                style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    color: AppTheme.success,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
                 );
               },
             ),
@@ -723,6 +833,238 @@ class _MembershipCard extends StatelessWidget {
                 ],
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (ctx) => Consumer(builder: (c, ref, _) {
+                    final config = ref.read(libraryConfigProvider);
+                    return _BuyPlanSheet(user: user, config: config);
+                  }),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.brandColor,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+              ),
+              child: Text('Buy / Renew Plan', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BuyPlanSheet extends ConsumerStatefulWidget {
+  final UserProfile user;
+  final LibraryConfig config;
+  const _BuyPlanSheet({required this.user, required this.config});
+
+  @override
+  ConsumerState<_BuyPlanSheet> createState() => _BuyPlanSheetState();
+}
+
+class _BuyPlanSheetState extends ConsumerState<_BuyPlanSheet> {
+  SubscriptionPlan? _selectedPlan;
+  Uint8List? _imageBytes;
+  String? _fileName;
+  bool _isLoading = false;
+
+  double _getCalculatedPrice(SubscriptionPlan plan) {
+    final seats = ref.read(seatsStreamProvider).value ?? [];
+    final studentSeat = seats.cast<Seat?>().firstWhere(
+      (s) => s?.assignedStudentId == widget.user.id,
+      orElse: () => null,
+    );
+    final seatType = studentSeat?.seatType ?? 'normal';
+    final baseMonthlyPrice = seatType == 'cabin'
+        ? widget.config.monthlyFeeCabin
+        : (seatType == 'locker' ? widget.config.monthlyFeeLocker : widget.config.monthlyFee);
+    return plan.getDynamicPrice(baseMonthlyPrice);
+  }
+
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
+    if (pickedFile != null) {
+      final bytes = await pickedFile.readAsBytes();
+      setState(() {
+        _imageBytes = bytes;
+        _fileName = pickedFile.name;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_selectedPlan == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please select a plan.')));
+      return;
+    }
+    if (_imageBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please upload a screenshot.')));
+      return;
+    }
+    setState(() => _isLoading = true);
+    try {
+      await ref.read(libraryRepositoryProvider).submitPaymentRequest(
+        widget.user.id,
+        widget.user.name,
+        _selectedPlan!.id,
+        _selectedPlan!.name,
+        _getCalculatedPrice(_selectedPlan!),
+        _imageBytes!,
+        _fileName ?? 'screenshot.png',
+      );
+
+      // Force refresh of streams
+      ref.invalidate(paymentRequestsStreamProvider);
+      ref.invalidate(feePaymentsStreamProvider(widget.user.id));
+      
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment submitted. It will be verified within 5 hours.')),
+        );
+      }
+    } catch (e, stackTrace) {
+      debugPrint('Payment Submit Error: $e');
+      debugPrint(stackTrace.toString());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final plansAsync = ref.watch(subscriptionPlansStreamProvider);
+    final plans = plansAsync.value ?? [];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(24, 16, 24, MediaQuery.of(context).viewInsets.bottom + 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2))),
+          ),
+          const SizedBox(height: 24),
+          Text('Buy / Renew Plan', style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.textPrimary)),
+          const SizedBox(height: 16),
+          
+          if (plans.isEmpty)
+            Text('No plans available.', style: GoogleFonts.inter(color: AppTheme.textSecondary))
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: plans.map((plan) {
+                final isSelected = _selectedPlan?.id == plan.id;
+                final planPrice = _getCalculatedPrice(plan);
+                return ChoiceChip(
+                  label: Text('${plan.name} (₹${planPrice.toStringAsFixed(0)})'),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  labelStyle: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: isSelected ? Colors.white : AppTheme.brandDark,
+                  ),
+                  backgroundColor: AppTheme.brandLight,
+                  selectedColor: AppTheme.brandColor,
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusFull)),
+                  onSelected: (selected) {
+                    if (selected) setState(() => _selectedPlan = plan);
+                  },
+                );
+              }).toList(),
+            ),
+          
+          const SizedBox(height: 24),
+          if (widget.config.upiId != null && widget.config.upiId!.isNotEmpty) ...[
+            Text('Library UPI ID', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(widget.config.upiId!, style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w700)),
+                  IconButton(
+                    icon: const Icon(Icons.copy_rounded, color: AppTheme.brandColor, size: 20),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: widget.config.upiId!));
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('UPI ID copied to clipboard!')));
+                    },
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+          
+          Text('Upload Screenshot', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
+          const SizedBox(height: 8),
+          GestureDetector(
+            onTap: _pickImage,
+            child: Container(
+              height: 100,
+              decoration: BoxDecoration(
+                color: AppTheme.surfaceVariant,
+                borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                border: Border.all(color: AppTheme.border, style: BorderStyle.solid),
+              ),
+              child: _imageBytes != null
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                      child: Image.memory(_imageBytes!, fit: BoxFit.cover, width: double.infinity),
+                    )
+                  : Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.cloud_upload_outlined, color: AppTheme.brandColor, size: 32),
+                        const SizedBox(height: 8),
+                        Text('Tap to upload', style: GoogleFonts.inter(color: AppTheme.textSecondary, fontSize: 13)),
+                      ],
+                    ),
+            ),
+          ),
+          
+          const SizedBox(height: 24),
+          ElevatedButton(
+            onPressed: _isLoading ? null : _submit,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.brandColor,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+            ),
+            child: _isLoading 
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : Text('Submit Payment', style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 15)),
           ),
         ],
       ),

@@ -79,6 +79,7 @@ class LibraryConfig {
   final double monthlyFeeLocker;
   final List<FloorPlan> floors;
   final String? libraryId;
+  final String? upiId;
 
   const LibraryConfig({
     required this.id,
@@ -93,6 +94,7 @@ class LibraryConfig {
     this.monthlyFeeLocker = 1200.0,
     this.floors = const [],
     this.libraryId,
+    this.upiId,
   });
 
   factory LibraryConfig.fromJson(Map<String, dynamic> json) {
@@ -109,6 +111,7 @@ class LibraryConfig {
       monthlyFeeLocker: (json['monthly_fee_locker'] as num?)?.toDouble() ?? 1200.0,
       floors: (json['floors'] as List<dynamic>?)?.map((e) => FloorPlan.fromJson(e as Map<String, dynamic>)).toList() ?? [],
       libraryId: json['library_id'] as String?,
+      upiId: json['upi_id'] as String?,
     );
   }
 
@@ -126,6 +129,7 @@ class LibraryConfig {
       'monthly_fee_locker': monthlyFeeLocker,
       'floors': floors.map((f) => f.toJson()).toList(),
       'library_id': libraryId,
+      'upi_id': upiId,
     };
   }
 
@@ -167,6 +171,7 @@ class LibraryConfig {
     double? monthlyFeeLocker,
     List<FloorPlan>? floors,
     String? libraryId,
+    String? upiId,
   }) {
     return LibraryConfig(
       id: id ?? this.id,
@@ -181,6 +186,7 @@ class LibraryConfig {
       monthlyFeeLocker: monthlyFeeLocker ?? this.monthlyFeeLocker,
       floors: floors ?? this.floors,
       libraryId: libraryId ?? this.libraryId,
+      upiId: upiId ?? this.upiId,
     );
   }
 }

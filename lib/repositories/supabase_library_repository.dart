@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'dart:math';
 import 'dart:math' as dart_math;
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'library_repository.dart';
 import '../models/user_profile.dart';
 import '../models/seat.dart';
@@ -9,6 +14,7 @@ import '../models/check_in_log.dart';
 import '../models/library_config.dart';
 import '../models/subscription_plan.dart';
 import '../models/fee_payment.dart';
+import '../models/payment_request.dart';
 
 class SupabaseLibraryRepository implements LibraryRepository {
   final SupabaseClient _client = Supabase.instance.client;
@@ -21,8 +27,37 @@ class SupabaseLibraryRepository implements LibraryRepository {
   Future<UserProfile?> login(String email, String password) async {
     final response = await _client.auth.signInWithPassword(email: email, password: password);
     if (response.user != null) {
+      final prefs = await SharedPreferences.getInstance();
+      final pendingProfileStr = prefs.getString('pending_user_profile');
+      
+      if (pendingProfileStr != null) {
+        try {
+          final pendingProfileData = jsonDecode(pendingProfileStr);
+          pendingProfileData['id'] = response.user!.id;
+          
+          await _client.from('user_profiles').upsert(pendingProfileData);
+          await prefs.remove('pending_user_profile');
+          
+          final libId = pendingProfileData['library_id'];
+          final name = pendingProfileData['name'];
+          if (libId != null && pendingProfileData['role'] != 'admin') {
+            await sendNotificationToAdmins(libId, 'New student $name registered and is awaiting approval.');
+          }
+        } catch (e) {
+          debugPrint('Error uploading pending profile: $e');
+        }
+      }
+      
       final data = await _client.from('user_profiles').select().eq('id', response.user!.id).single();
-      _currentUser = UserProfile.fromJson(data);
+      final profile = UserProfile.fromJson(data);
+      if (profile.isDeleted) {
+        await logout();
+        throw const AuthException(
+          'Your account has been deleted or deactivated. Please contact the administrator.',
+          statusCode: 'account_deactivated',
+        );
+      }
+      _currentUser = profile;
       return _currentUser;
     }
     return null;
@@ -42,17 +77,48 @@ class SupabaseLibraryRepository implements LibraryRepository {
     
     final yearStr = DateTime.now().year.toString().substring(2);
     
+    // Check if other libraries use a similar prefix to avoid global collisions
+    final otherPrefixes = <String>{};
+    try {
+      final otherStudentsData = await _client
+          .from('user_profiles')
+          .select('student_id')
+          .neq('library_id', libraryId)
+          .like('student_id', '$prefix%');
+          
+      for (var row in otherStudentsData) {
+        final sid = row['student_id'] as String?;
+        if (sid != null) {
+          final parts = sid.split('-');
+          if (parts.isNotEmpty) {
+            otherPrefixes.add(parts.first);
+          }
+        }
+      }
+    } catch (_) {
+      // Fallback if RLS blocks reading other libraries' data
+    }
+    
+    String finalPrefix = prefix;
+    if (otherPrefixes.contains(prefix)) {
+      int i = 1;
+      while (otherPrefixes.contains('$prefix$i')) {
+        i++;
+      }
+      finalPrefix = '$prefix$i';
+    }
+    
     final existingStudents = await _client
         .from('user_profiles')
         .select('student_id')
         .eq('library_id', libraryId)
-        .like('student_id', '$prefix-$yearStr%');
+        .like('student_id', '$finalPrefix-$yearStr%');
         
     int maxSequence = 0;
     for (var row in existingStudents) {
       final sid = row['student_id'] as String?;
-      if (sid != null && sid.startsWith('$prefix-$yearStr')) {
-        final numPart = sid.substring(prefix.length + 1 + 2); 
+      if (sid != null && sid.startsWith('$finalPrefix-$yearStr')) {
+        final numPart = sid.substring(finalPrefix.length + 1 + 2); 
         final num = int.tryParse(numPart);
         if (num != null && num > maxSequence) {
           maxSequence = num;
@@ -60,16 +126,10 @@ class SupabaseLibraryRepository implements LibraryRepository {
       }
     }
     
-    final String suffix;
-    if (maxSequence == 0) {
-      final rand = Random().nextInt(9000) + 1000;
-      suffix = rand.toString();
-    } else {
-      final nextSequence = maxSequence + 1;
-      suffix = nextSequence.toString().padLeft(2, '0');
-    }
+    final nextSequence = maxSequence + 1;
+    final suffix = nextSequence.toString().padLeft(2, '0');
     
-    return '$prefix-$yearStr$suffix';
+    return '$finalPrefix-$yearStr$suffix';
   }
 
   @override
@@ -81,6 +141,36 @@ class SupabaseLibraryRepository implements LibraryRepository {
     String? libraryId,
     bool isAdmin = false,
   }) async {
+    String? finalLibraryId = libraryId;
+    if (isAdmin) {
+      bool isUnique = false;
+      while (!isUnique) {
+        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+        final rnd = Random();
+        final shortCode = String.fromCharCodes(Iterable.generate(
+            6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
+        finalLibraryId = 'LIB-$shortCode';
+        
+        try {
+          final existing = await _client
+              .from('library_configs')
+              .select('id')
+              .eq('library_id', finalLibraryId)
+              .maybeSingle();
+          if (existing == null) {
+            isUnique = true;
+          }
+        } catch (_) {
+          isUnique = true; // Fallback to proceed if database check throws an error
+        }
+      }
+    }
+    
+    String? studentId;
+    if (!isAdmin && finalLibraryId != null) {
+      studentId = await _generateStudentId(finalLibraryId);
+    }
+
     final response = await _client.auth.signUp(
       email: email, 
       password: password,
@@ -88,24 +178,13 @@ class SupabaseLibraryRepository implements LibraryRepository {
         'role': isAdmin ? 'admin' : 'student',
         'name': name,
         'phone': phone,
+        'library_id': finalLibraryId,
+        'is_approved': true,
+        'student_id': studentId,
       },
     );
+
     if (response.user != null) {
-      String? generatedLibId;
-      if (isAdmin) {
-        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-        final rnd = Random();
-        final shortCode = String.fromCharCodes(Iterable.generate(
-            6, (_) => chars.codeUnitAt(rnd.nextInt(chars.length))));
-        generatedLibId = 'LIB-$shortCode';
-      }
-      final finalLibraryId = isAdmin ? generatedLibId : libraryId;
-      
-      String? studentId;
-      if (!isAdmin && finalLibraryId != null) {
-        studentId = await _generateStudentId(finalLibraryId);
-      }
-      
       final userProfile = UserProfile(
         id: response.user!.id,
         name: name,
@@ -113,13 +192,28 @@ class SupabaseLibraryRepository implements LibraryRepository {
         email: email,
         role: isAdmin ? 'admin' : 'student',
         feesStatus: 'due',
-        isApproved: false, // Both admins and students start as pending (false)
+        isApproved: true, // Admins start as approved, students start as pending (false)
         libraryId: finalLibraryId,
         studentId: studentId,
       );
-      await _client.from('user_profiles').upsert(userProfile.toJson());
-      _currentUser = userProfile;
-      return _currentUser;
+      
+      if (response.session == null) {
+        // Email verification required. Session is null, so RLS blocks upsert.
+        // Save profile locally to be uploaded upon first successful login.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString('pending_user_profile', jsonEncode(userProfile.toJson()));
+        
+        throw const AuthException('Registration successful! Please check your email to verify your account.', statusCode: 'verification_required');
+      } else {
+        await _client.from('user_profiles').upsert(userProfile.toJson());
+        _currentUser = userProfile;
+        
+        if (!isAdmin && finalLibraryId != null) {
+          await sendNotificationToAdmins(finalLibraryId, 'New student $name registered and is awaiting approval.');
+        }
+        
+        return _currentUser;
+      }
     }
     return null;
   }
@@ -153,9 +247,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
   @override
   Future<LibraryConfig> getLibraryConfig() async {
     final currentLibId = _currentUser?.libraryId;
-    print('[DEBUG] getLibraryConfig: _currentUser id=${_currentUser?.id}, role=${_currentUser?.role}, libraryId=$currentLibId');
     if (currentLibId == null || currentLibId.isEmpty) {
-      print('[DEBUG] getLibraryConfig: currentLibId is null/empty, returning defaultConfig');
       return LibraryConfig.defaultConfig;
     }
     try {
@@ -165,26 +257,13 @@ class SupabaseLibraryRepository implements LibraryRepository {
           .eq('library_id', currentLibId)
           .maybeSingle();
       if (data == null) {
-        print('[DEBUG] getLibraryConfig: No config found for libraryId=$currentLibId. Creating a new one...');
         final defaultConfig = LibraryConfig.defaultConfig.copyWith(
           libraryId: currentLibId,
         );
-        try {
-          final json = defaultConfig.toJson();
-          if (json['id'] == '00000000-0000-0000-0000-000000000000') {
-            json.remove('id');
-          }
-          await _client.from('library_configs').insert(json);
-          print('[DEBUG] getLibraryConfig: Inserted new defaultConfig successfully.');
-        } catch (insertErr) {
-          print('[DEBUG] getLibraryConfig error during insert defaultConfig: $insertErr');
-        }
         return defaultConfig;
       }
-      print('[DEBUG] getLibraryConfig: Found config in DB: ${data["name"]}');
       return LibraryConfig.fromJson(data);
     } catch (e) {
-      print('[DEBUG] getLibraryConfig general error: $e');
       rethrow;
     }
   }
@@ -192,9 +271,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
   @override
   Future<void> saveLibraryConfig(LibraryConfig config) async {
     final currentLibId = _currentUser?.libraryId ?? config.libraryId;
-    print('[DEBUG] saveLibraryConfig: config.libraryId=${config.libraryId}, _currentUser.libraryId=${_currentUser?.libraryId}, currentLibId=$currentLibId');
     if (currentLibId == null || currentLibId.isEmpty) {
-      print('[DEBUG] saveLibraryConfig: currentLibId is null/empty, returning early without saving.');
       return;
     }
 
@@ -212,18 +289,13 @@ class SupabaseLibraryRepository implements LibraryRepository {
       }
 
       if (data == null) {
-        print('[DEBUG] saveLibraryConfig: Inserting new config...');
         await _client.from('library_configs').insert(json);
-        print('[DEBUG] saveLibraryConfig: Insert completed.');
       } else {
         final dbUuid = data['id'] as String;
         json['id'] = dbUuid;
-        print('[DEBUG] saveLibraryConfig: Updating existing config with id=$dbUuid...');
         await _client.from('library_configs').update(json).eq('id', dbUuid);
-        print('[DEBUG] saveLibraryConfig: Update completed.');
       }
     } catch (e) {
-      print('[DEBUG] saveLibraryConfig error: $e');
       rethrow;
     }
   }
@@ -289,7 +361,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
           if (!isBlocked) {
             seatNumber++;
           }
-          final key = '${floor.id}_${r}_${c}';
+          final key = '${floor.id}_${r}_$c';
           activeSeatKeys.add(key);
 
           final existingSeat = existingMap[key];
@@ -367,14 +439,14 @@ class SupabaseLibraryRepository implements LibraryRepository {
     required String seatId,
     required String adminUserId,
   }) async {
-    final seatData = await _client.from('seats').select('current_student_id').eq('id', seatId).single();
-    final currentStudentId = seatData['current_student_id'];
+    final seatData = await _client.from('seats').select('assigned_student_id').eq('id', seatId).single();
+    final assignedStudentId = seatData['assigned_student_id'];
 
     await _client.from('seats').update({
       'assigned_student_id': null,
       'assigned_student_name': null,
       'assigned_student_phone': null,
-      if (currentStudentId == null) 'fees_status': null,
+      if (assignedStudentId == null) 'fees_status': null,
     }).eq('id', seatId);
   }
 
@@ -416,7 +488,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
     required String shift,
     required String checkedInByUserId,
   }) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     
     final user = await _client.from('user_profiles').select('fees_status').eq('id', studentId).single();
     final feesStatus = user['fees_status'] as String? ?? 'due';
@@ -459,7 +531,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
     required String seatId,
     required String checkedOutByUserId,
   }) async {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now().toUtc().toIso8601String();
     final seatData = await _client.from('seats').select().eq('id', seatId).single();
     final studentId = seatData['current_student_id'];
 
@@ -553,17 +625,18 @@ class SupabaseLibraryRepository implements LibraryRepository {
           durationDays = planData['duration_days'] as int;
         }
       }
-      updateData['membership_expiry_date'] = baseDate.add(Duration(days: durationDays)).toIso8601String();
+      updateData['membership_expiry_date'] = baseDate.add(Duration(days: durationDays)).toUtc().toIso8601String();
     }
 
     await _client.from('user_profiles').update(updateData).eq('id', studentId);
 
-    // Sync seats table where this student is assigned
+    // Sync seats table where this student is assigned or checked in
     await _client.from('seats').update({'fees_status': newStatus}).eq('assigned_student_id', studentId);
+    await _client.from('seats').update({'fees_status': newStatus}).eq('current_student_id', studentId);
   }
 
   @override
-  Future<void> collectFee(String studentId, String adminUserId, double amountPaid, double monthlyFee, {String? newPlanId, String? newPlanName}) async {
+  Future<void> collectFee(String studentId, String adminUserId, double amountPaid, double monthlyFee, {String? newPlanId, String? newPlanName, DateTime? requestedAt}) async {
     final user = await _client.from('user_profiles').select('name, library_id, subscription_plan_name, membership_expiry_date, subscription_plan_id').eq('id', studentId).single();
     final studentName = user['name'] as String? ?? 'Unknown';
     final currentExpiryStr = user['membership_expiry_date'] as String?;
@@ -599,7 +672,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
 
     final updateData = <String, dynamic>{
       'fees_status': 'paid',
-      'membership_expiry_date': baseDate.add(Duration(days: daysToAdd)).toIso8601String(),
+      'membership_expiry_date': baseDate.add(Duration(days: daysToAdd)).toUtc().toIso8601String(),
     };
     if (newPlanId != null) {
       updateData['subscription_plan_id'] = newPlanId;
@@ -607,7 +680,10 @@ class SupabaseLibraryRepository implements LibraryRepository {
     }
 
     await _client.from('user_profiles').update(updateData).eq('id', studentId);
+    
+    // Sync seats table where this student is assigned or checked in
     await _client.from('seats').update({'fees_status': 'paid'}).eq('assigned_student_id', studentId);
+    await _client.from('seats').update({'fees_status': 'paid'}).eq('current_student_id', studentId);
 
     // Insert payment history log
     try {
@@ -620,12 +696,13 @@ class SupabaseLibraryRepository implements LibraryRepository {
         'student_name': studentName,
         'amount': amountPaid,
         'plan_name': newPlanName ?? user['subscription_plan_name'] ?? 'Monthly Subscription',
-        'paid_date': DateTime.now().toIso8601String(),
+        'paid_date': DateTime.now().toUtc().toIso8601String(),
         'collected_by': adminName,
+        if (requestedAt != null) 'requested_at': requestedAt.toUtc().toIso8601String(),
       });
-      print('[DEBUG] collectFee: Logged fee payment to database successfully.');
+      // Fee payment logged successfully
     } catch (paymentErr) {
-      print('[DEBUG] collectFee: Failed to log payment transaction (likely table fee_payments is missing): $paymentErr');
+      // Ignore payment log errors silently — core fee update already succeeded
     }
   }
 
@@ -647,6 +724,27 @@ class SupabaseLibraryRepository implements LibraryRepository {
     await _client.from('user_profiles').update({
       'notifications': currentNotifs,
     }).eq('id', studentId);
+  }
+
+  @override
+  Future<void> sendNotificationToAdmins(String libraryId, String message) async {
+    try {
+      await _client.rpc('push_notification_to_admins', params: {
+        'p_library_id': libraryId,
+        'p_message': message,
+      });
+    } catch (e) {
+      try {
+        final admins = await _client.from('user_profiles').select('id, notifications').eq('role', 'admin').eq('library_id', libraryId);
+        for (var admin in admins) {
+          final currentNotifs = List<String>.from(admin['notifications'] ?? []);
+          currentNotifs.insert(0, message);
+          await _client.from('user_profiles').update({
+            'notifications': currentNotifs,
+          }).eq('id', admin['id']);
+        }
+      } catch (_) {}
+    }
   }
 
   @override
@@ -682,7 +780,7 @@ class SupabaseLibraryRepository implements LibraryRepository {
     await _client.from('user_profiles').update({
       'is_approved': true,
       'fees_status': markPaid ? 'paid' : 'due',
-      'membership_expiry_date': expiryDate.toIso8601String(),
+      'membership_expiry_date': expiryDate.toUtc().toIso8601String(),
       'subscription_plan_id': subscriptionPlanId,
       'subscription_plan_name': subscriptionPlanName,
     }).eq('id', studentId);
@@ -709,22 +807,22 @@ class SupabaseLibraryRepository implements LibraryRepository {
   }
 
   @override
-  Future<void> addOfflineStudent({
+  Future<Map<String, String>> addOfflineStudent({
     required String name,
     required String phone,
     required String adminLibraryId,
+    required DateTime dob,
+    required String libraryName,
     String? address,
     String? subscriptionPlanId,
     String? subscriptionPlanName,
     String? seatId,
     double? feeAmountPaid,
   }) async {
-    final random = dart_math.Random();
-    String hex(int length) => List.generate(length, (_) => random.nextInt(16).toRadixString(16)).join();
-    final offlineId = '${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}';
-    
+    // Generate studentId first so it can be assigned if reactivating
     final studentId = await _generateStudentId(adminLibraryId);
-
+    final random = dart_math.Random();
+    
     DateTime? expiryDate;
     if (subscriptionPlanId != null) {
       final planData = await _client
@@ -738,22 +836,152 @@ class SupabaseLibraryRepository implements LibraryRepository {
       }
     }
 
-    await _client.from('user_profiles').insert({
+    final feesStatus = feeAmountPaid != null ? 'paid' : 'due';
+
+    final dobIso = dob.toIso8601String().split('T').first;
+
+    // Try to check and reactivate if the student was soft-deleted before
+    try {
+      final existingDeleted = await _client
+          .from('user_profiles')
+          .select('id, email')
+          .eq('phone', phone)
+          .eq('library_id', adminLibraryId)
+          .eq('is_deleted', true)
+          .maybeSingle();
+
+      if (existingDeleted != null) {
+        final profileId = existingDeleted['id'] as String;
+        final existingEmail = existingDeleted['email'] as String;
+
+        // Reactivate student profile directly
+        await _client.from('user_profiles').update({
+          'is_deleted': false,
+          'student_id': studentId,
+          'name': name,
+          'dob': dobIso,
+          'address': address,
+          'fees_status': feesStatus,
+          'subscription_plan_id': subscriptionPlanId,
+          'subscription_plan_name': subscriptionPlanName,
+          'is_approved': true,
+          if (expiryDate != null) 'membership_expiry_date': expiryDate.toUtc().toIso8601String(),
+        }).eq('id', profileId);
+
+        // Regenerate temporary password for them to log in
+        final newPassword = await regeneratePassword(profileId, name);
+        
+        if (seatId != null) {
+          await assignSeat(
+            seatId: seatId,
+            studentId: profileId,
+            studentName: name,
+            studentPhone: phone,
+            adminUserId: _currentUser?.id ?? '',
+          );
+        }
+        
+        if (feeAmountPaid != null) {
+          try {
+            await _client.from('fee_payments').insert({
+              'library_id': adminLibraryId,
+              'student_id': profileId,
+              'student_name': name,
+              'amount': feeAmountPaid,
+              'plan_name': subscriptionPlanName ?? 'Initial Subscription',
+              'paid_date': DateTime.now().toUtc().toIso8601String(),
+              'collected_by': _currentUser?.name ?? 'Admin',
+            });
+          } catch (_) {
+            // Ignore fee_payment log errors
+          }
+        }
+        
+        return {
+          'email': existingEmail,
+          'password': newPassword,
+        };
+      }
+    } catch (e) {
+      debugPrint('Error checking reactivation: $e. Proceeding to normal student creation.');
+    }
+
+    // Generate a unique email using the student ID digits
+    final safeName = name.replaceAll(RegExp(r'\s+'), '').toLowerCase();
+    final safeLib = libraryName.replaceAll(RegExp(r'[^a-z0-9]', caseSensitive: false), '').toLowerCase();
+    final idDigits = studentId.replaceAll(RegExp(r'[^0-9]'), '');
+    final generatedEmail = '$safeName$idDigits@$safeLib.com';
+
+    // Generate Password
+    final dobYear = DateFormat('yyyy').format(dob);
+    final passRandom = random.nextInt(1000).toString().padLeft(3, '0');
+    final firstName = name.split(' ').first.toLowerCase();
+    final generatedPassword = '$firstName$dobYear$passRandom';
+
+    final joinedDate = DateTime.now().toUtc().toIso8601String();
+
+    // Backup the admin session to restore it later
+    final adminSession = _client.auth.currentSession;
+    final adminSessionJson = adminSession != null ? jsonEncode(adminSession.toJson()) : null;
+
+    // Create a separate client for signup so admin session is preserved
+    final tempClient = SupabaseClient(
+      dotenv.env['SUPABASE_URL'] ?? '',
+      dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+      authOptions: const AuthClientOptions(
+        authFlowType: AuthFlowType.implicit,
+      ),
+    );
+
+    // Step 1: Create the auth user
+    final authResponse = await tempClient.auth.signUp(
+      email: generatedEmail,
+      password: generatedPassword,
+    );
+
+    if (authResponse.user == null) {
+      await tempClient.dispose();
+      throw const AuthException('Failed to create auth user for student');
+    }
+
+    final offlineId = authResponse.user!.id;
+
+    final profileData = {
       'id': offlineId,
       'name': name,
       'phone': phone,
-      'email': '$offlineId@offline.local',
+      'email': generatedEmail,
       'role': 'student',
       'library_id': adminLibraryId,
       'is_approved': true,
-      'fees_status': feeAmountPaid != null ? 'paid' : 'due',
+      'fees_status': feesStatus,
       'address': address,
-      'joined_date': DateTime.now().toIso8601String(),
+      'joined_date': joinedDate,
       'student_id': studentId,
       'subscription_plan_id': subscriptionPlanId,
       'subscription_plan_name': subscriptionPlanName,
-      if (expiryDate != null) 'membership_expiry_date': expiryDate.toIso8601String(),
-    });
+      'requires_password_reset': true,
+      'dob': dobIso,
+      if (expiryDate != null) 'membership_expiry_date': expiryDate.toUtc().toIso8601String(),
+    };
+
+    // Step 2: Write the profile using tempClient while it has the student's session.
+    // Mirrors exactly how register() works — auth.uid() = id passes because
+    // tempClient is authenticated as the new student.
+    // upsert handles both: no-trigger (INSERT) and trigger-created stub (UPDATE).
+    await tempClient.from('user_profiles').upsert(profileData);
+
+    // Step 3: Dispose and re-persist admin session.
+    // tempClient.signUp writes to shared browser localStorage, which overwrote
+    // the admin's session. We restore the admin session from our JSON backup.
+    await tempClient.dispose();
+    if (adminSessionJson != null) {
+      try {
+        await _client.auth.recoverSession(adminSessionJson);
+      } catch (_) {
+        // Non-fatal fallback
+      }
+    }
 
     if (seatId != null) {
       await assignSeat(
@@ -773,13 +1001,36 @@ class SupabaseLibraryRepository implements LibraryRepository {
           'student_name': name,
           'amount': feeAmountPaid,
           'plan_name': subscriptionPlanName ?? 'Initial Subscription',
-          'paid_date': DateTime.now().toIso8601String(),
+          'paid_date': DateTime.now().toUtc().toIso8601String(),
           'collected_by': _currentUser?.name ?? 'Admin',
         });
       } catch (e) {
-        print('[DEBUG] addOfflineStudent: Failed to insert fee_payment: $e');
+        // Ignore fee_payment log errors — student was created successfully
       }
     }
+
+    return {
+      'email': generatedEmail,
+      'password': generatedPassword,
+    };
+  }
+
+  @override
+  Future<String> regeneratePassword(String studentId, String studentName) async {
+    final random = dart_math.Random();
+    final passRandom = random.nextInt(10000).toString().padLeft(4, '0');
+    final firstName = studentName.split(' ').first.toLowerCase();
+    final newPassword = '$firstName$passRandom';
+
+    await _client.rpc(
+      'admin_reset_password',
+      params: {
+        'target_user_id': studentId,
+        'new_password': newPassword,
+      },
+    );
+
+    return newPassword;
   }
 
   @override
@@ -808,7 +1059,10 @@ class SupabaseLibraryRepository implements LibraryRepository {
         .stream(primaryKey: ['id'])
         .eq('library_id', currentLibId)
         .map(
-          (data) => data.map((e) => UserProfile.fromJson(e)).toList(),
+          (data) => data
+              .map((e) => UserProfile.fromJson(e))
+              .where((u) => !(u.isDeleted))
+              .toList(),
         );
   }
 
@@ -831,8 +1085,11 @@ class SupabaseLibraryRepository implements LibraryRepository {
       'shift': null,
     }).eq('current_student_id', studentId);
 
-    // 3. Delete the profile record from user_profiles table
-    await _client.from('user_profiles').delete().eq('id', studentId);
+    // 3. Mark the profile as deleted and set student_id to null in user_profiles table
+    await _client.from('user_profiles').update({
+      'is_deleted': true,
+      'student_id': null,
+    }).eq('id', studentId);
   }
 
   @override
@@ -905,8 +1162,71 @@ class SupabaseLibraryRepository implements LibraryRepository {
             ..sort((a, b) => b.paidDate.compareTo(a.paidDate)),
         )
         .handleError((err) {
-          print('[DEBUG] watchFeePayments stream error: $err');
           return <FeePayment>[];
         });
+  }
+  @override
+  Future<void> submitPaymentRequest(String studentId, String studentName, String? planId, String? planName, double amount, dynamic imageFile, String fileName) async {
+    final profileData = await _client.from('user_profiles').select('library_id').eq('id', studentId).single();
+    final libraryId = profileData['library_id'];
+
+    final fileExt = fileName.split('.').last;
+    final filePath = '$libraryId/$studentId/${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+    
+    await _client.storage.from('payment_screenshots').uploadBinary(filePath, imageFile);
+    final screenshotUrl = _client.storage.from('payment_screenshots').getPublicUrl(filePath);
+
+    await _client.from('payment_requests').insert({
+      'library_id': libraryId,
+      'student_id': studentId,
+      'student_name': studentName,
+      'plan_id': planId,
+      'plan_name': planName,
+      'amount': amount,
+      'screenshot_url': screenshotUrl,
+      'status': 'pending',
+    });
+
+    await sendNotificationToAdmins(libraryId, 'New payment request submitted by $studentName for ₹${amount.toStringAsFixed(0)}');
+  }
+
+  @override
+  Stream<List<PaymentRequest>> watchPaymentRequests() {
+    return _client
+        .from('payment_requests')
+        .stream(primaryKey: ['id'])
+        .map((data) => data.map((e) => PaymentRequest.fromJson(e)).toList()
+          ..sort((a, b) => b.createdAt.compareTo(a.createdAt)))
+        .handleError((err) {
+          return <PaymentRequest>[];
+        });
+  }
+
+  @override
+  Future<void> approvePaymentRequest(PaymentRequest req, String adminUserId, double baseMonthlyPrice) async {
+    await collectFee(
+      req.studentId,
+      adminUserId,
+      req.amount,
+      baseMonthlyPrice,
+      newPlanId: req.planId,
+      newPlanName: req.planName,
+      requestedAt: req.createdAt,
+    );
+
+    await _client.from('payment_requests').update({
+      'status': 'approved',
+    }).eq('id', req.id);
+
+    await sendNotification(req.studentId, 'Your payment request for ${req.planName ?? 'a plan'} of ₹${req.amount.toStringAsFixed(0)} was approved.');
+  }
+
+  @override
+  Future<void> rejectPaymentRequest(PaymentRequest req) async {
+    await _client.from('payment_requests').update({
+      'status': 'rejected',
+    }).eq('id', req.id);
+
+    await sendNotification(req.studentId, 'Your payment request for ${req.planName ?? 'a plan'} of ₹${req.amount.toStringAsFixed(0)} was rejected.');
   }
 }

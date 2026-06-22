@@ -14,6 +14,9 @@ class UserProfile {
   final String? studentId;
   final String? subscriptionPlanId;
   final String? subscriptionPlanName;
+  final bool requiresPasswordReset;
+  final DateTime? dob;
+  final bool isDeleted;
 
   UserProfile({
     required this.id,
@@ -31,6 +34,9 @@ class UserProfile {
     this.studentId,
     this.subscriptionPlanId,
     this.subscriptionPlanName,
+    this.requiresPasswordReset = false,
+    this.dob,
+    this.isDeleted = false,
   }) : joinedDate = joinedDate ?? DateTime.now();
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -43,10 +49,10 @@ class UserProfile {
       feesStatus: json['fees_status'] as String? ?? 'due',
       isApproved: json['is_approved'] as bool? ?? false,
       membershipExpiryDate: json['membership_expiry_date'] != null 
-          ? DateTime.parse(json['membership_expiry_date'] as String) 
+          ? DateTime.parse(json['membership_expiry_date'] as String).toLocal() 
           : null,
       joinedDate: json['joined_date'] != null 
-          ? DateTime.parse(json['joined_date'] as String) 
+          ? DateTime.parse(json['joined_date'] as String).toLocal() 
           : null,
       notifications: (json['notifications'] as List<dynamic>?)?.map((e) => e as String).toList() ?? [],
       libraryId: json['library_id'] as String?,
@@ -54,6 +60,9 @@ class UserProfile {
       studentId: json['student_id'] as String?,
       subscriptionPlanId: json['subscription_plan_id'] as String?,
       subscriptionPlanName: json['subscription_plan_name'] as String?,
+      requiresPasswordReset: json['requires_password_reset'] as bool? ?? false,
+      dob: json['dob'] != null ? DateTime.parse(json['dob'] as String) : null,
+      isDeleted: json['is_deleted'] as bool? ?? false,
     );
   }
 
@@ -66,14 +75,17 @@ class UserProfile {
       'role': role,
       'fees_status': feesStatus,
       'is_approved': isApproved,
-      'membership_expiry_date': membershipExpiryDate?.toIso8601String(),
-      'joined_date': joinedDate.toIso8601String(),
+      'membership_expiry_date': membershipExpiryDate?.toUtc().toIso8601String(),
+      'joined_date': joinedDate.toUtc().toIso8601String(),
       'notifications': notifications,
       'library_id': libraryId,
       'address': address,
       'student_id': studentId,
       'subscription_plan_id': subscriptionPlanId,
       'subscription_plan_name': subscriptionPlanName,
+      'requires_password_reset': requiresPasswordReset,
+      'dob': dob?.toIso8601String().split('T').first,
+      'is_deleted': isDeleted,
     };
   }
 
@@ -94,6 +106,8 @@ class UserProfile {
     String? studentId,
     String? subscriptionPlanId,
     String? subscriptionPlanName,
+    bool? requiresPasswordReset,
+    DateTime? dob,
   }) {
     return UserProfile(
       id: id ?? this.id,
@@ -111,6 +125,15 @@ class UserProfile {
       studentId: studentId ?? this.studentId,
       subscriptionPlanId: subscriptionPlanId ?? this.subscriptionPlanId,
       subscriptionPlanName: subscriptionPlanName ?? this.subscriptionPlanName,
+      requiresPasswordReset: requiresPasswordReset ?? this.requiresPasswordReset,
+      dob: dob ?? this.dob,
     );
+  }
+
+  bool get isInactive {
+    if (feesStatus == 'paid') return false;
+    final referenceDate = membershipExpiryDate ?? joinedDate;
+    final daysSince = DateTime.now().difference(referenceDate).inDays;
+    return daysSince > 30;
   }
 }

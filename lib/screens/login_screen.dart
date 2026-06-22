@@ -116,55 +116,48 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       final prefs = ref.read(sharedPreferencesProvider);
       await prefs.setBool('has_logged_in_before', true);
     } catch (e) {
-      setState(() {
-        _errorMessage = e is AuthException
-            ? e.message
-            : e.toString().replaceAll('Exception: ', '');
-      });
+      final msg = e is AuthException ? e.message : e.toString().replaceAll('Exception: ', '');
+      
+      if (msg.contains('Registration successful!')) {
+        if (mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('Check your email'),
+              content: Text(msg),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (mounted) {
+                      setState(() {
+                        _mode = AuthMode.login;
+                        _errorMessage = null;
+                      });
+                    }
+                  },
+                  child: const Text('OK'),
+                ),
+              ],
+            ),
+          );
+        }
+      } else if (mounted) {
+        if (msg.toLowerCase().contains('email not confirmed')) {
+          setState(() {
+            _errorMessage = 'Please check your email and click the confirmation link before logging in.';
+          });
+        } else {
+          setState(() {
+            _errorMessage = msg;
+          });
+        }
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
   }
-
-  Future<void> _loginAsDemoStudent() async {
-    setState(() { _isLoading = true; _errorMessage = null; });
-    try {
-      final authNotifier = ref.read(authProvider.notifier);
-      try {
-        await authNotifier.login('teststudent@gmail.com', '123456');
-        final prefs = ref.read(sharedPreferencesProvider);
-        await prefs.setBool('has_logged_in_before', true);
-        return;
-      } catch (_) {}
-
-      final client = Supabase.instance.client;
-      final configList = await client.from('library_configs').select('library_id').limit(1);
-      String libraryId = 'LIB-5B4CYZ';
-      if (configList.isNotEmpty && configList.first['library_id'] != null) {
-        libraryId = configList.first['library_id'] as String;
-      }
-      final randomNum = DateTime.now().millisecondsSinceEpoch % 10000;
-      await authNotifier.register(
-        name: 'Student $randomNum',
-        phone: '98765${randomNum.toString().padLeft(5, '0')}',
-        email: 'student_$randomNum@gmail.com',
-        password: 'password123',
-        libraryId: libraryId,
-        isAdmin: false,
-      );
-      final userId = ref.read(authProvider)?.id;
-      if (userId != null) {
-        await client.from('user_profiles').update({'is_approved': true, 'fees_status': 'paid'}).eq('id', userId);
-      }
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setBool('has_logged_in_before', true);
-    } catch (e) {
-      setState(() => _errorMessage = e.toString());
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
   String get _title {
     switch (_mode) {
       case AuthMode.login: return 'Welcome back';
@@ -378,6 +371,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
             // Header
             Row(
               children: [
+                if (_mode != AuthMode.login)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Material(
+                      color: AppTheme.surfaceVariant,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.hardEdge,
+                      child: InkWell(
+                        onTap: () => _switchMode(AuthMode.login),
+                        child: const Padding(
+                          padding: EdgeInsets.all(8.0),
+                          child: Icon(Icons.arrow_back_rounded, size: 20, color: AppTheme.textSecondary),
+                        ),
+                      ),
+                    ),
+                  ),
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -395,12 +404,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                   ),
                 ),
                 const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_title, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary, letterSpacing: -0.3)),
-                    Text(_subtitle, style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
-                  ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_title, style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w700, color: AppTheme.textPrimary, letterSpacing: -0.3)),
+                      Text(_subtitle, style: GoogleFonts.inter(fontSize: 12, color: AppTheme.textSecondary)),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -433,7 +444,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                 Text('Password', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.textPrimary)),
                 if (_mode == AuthMode.login)
                   TextButton(
-                    onPressed: () {},
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          title: const Text('Forgot Password?'),
+                          content: const Text('Please contact your library administrator to reset your password.'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                     style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     child: Text('Forgot password?', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.brandColor)),
                   ),
@@ -487,23 +513,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                           const Icon(Icons.arrow_forward_rounded, size: 18),
                         ],
                       ),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Demo login
-            SizedBox(
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: _isLoading ? null : _loginAsDemoStudent,
-                icon: const Icon(Icons.play_circle_outline_rounded, size: 18),
-                label: Text('Quick Demo Login', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600)),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppTheme.accent,
-                  side: BorderSide(color: AppTheme.accent.withValues(alpha: 0.4), width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
-                  backgroundColor: AppTheme.accentLight,
-                ),
               ),
             ),
           ],

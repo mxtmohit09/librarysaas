@@ -15,6 +15,11 @@ class SubscriptionPlan {
     this.discount = 0.0,
   });
 
+  double get durationMonths => durationDays / 30.0;
+
+  double getDynamicPrice(double baseMonthlyPrice) =>
+      (baseMonthlyPrice * durationMonths - discount).clamp(0.0, double.infinity);
+
   double get effectivePrice => (price - discount).clamp(0.0, double.infinity);
 
   factory SubscriptionPlan.fromJson(Map<String, dynamic> json) {

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../theme/app_theme.dart';
-import '../models/check_in_log.dart';
+
 import '../providers/providers.dart';
 
 class AttendanceHistoryScreen extends ConsumerWidget {
@@ -68,7 +68,7 @@ class AttendanceHistoryScreen extends ConsumerWidget {
           : ListView.separated(
               padding: const EdgeInsets.all(20),
               itemCount: userLogs.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 16),
+              separatorBuilder: (context, index) => const SizedBox(height: 16),
               itemBuilder: (ctx, i) {
                 final log = userLogs[i];
                 final dateStr = DateFormat('MMM d, yyyy').format(log.checkInTime);

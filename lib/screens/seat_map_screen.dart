@@ -137,7 +137,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: const Color(0x33FFFFFF),
                           borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                         ),
                         child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
@@ -154,7 +154,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
               const SizedBox(height: 4),
               Text(
                 widget.selectionMode ? 'Tap an empty seat to assign it' : config.floor,
-                style: GoogleFonts.inter(fontSize: 13, color: Colors.white.withValues(alpha: 0.8)),
+                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xCCFFFFFF)),
               ),
 
               if (floors.length > 1)
@@ -173,9 +173,9 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                             duration: const Duration(milliseconds: 200),
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                             decoration: BoxDecoration(
-                              color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.15),
+                              color: isSelected ? Colors.white : const Color(0x26FFFFFF),
                               borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                              border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                              border: Border.all(color: const Color(0x4DFFFFFF)),
                             ),
                             child: Text(
                               f.floorName,
@@ -198,9 +198,9 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
+                    color: const Color(0x26FFFFFF),
                     borderRadius: BorderRadius.circular(AppTheme.radiusMd),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                    border: Border.all(color: const Color(0x33FFFFFF)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -453,7 +453,7 @@ class _SeatMapScreenState extends ConsumerState<SeatMapScreen>
                     if (_isFeeView) {
                       _showSeatBottomSheet(seat, isAdmin, user, isLiveStatusView: false);
                     } else {
-                      if (seat.isOccupied) {
+                      if (seat.isAssigned) {
                         _showSeatBottomSheet(seat, isAdmin, user, isLiveStatusView: true);
                       }
                     }
@@ -867,11 +867,16 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
     final users = ref.watch(usersStreamProvider).value ?? [];
 
     if (widget.isLiveStatusView) {
-      final liveOccupant = seat.currentStudentId != null 
-          ? users.cast<dynamic>().firstWhere((u) => u.id == seat.currentStudentId, orElse: () => null) 
+      final targetUserId = seat.isOccupied ? seat.currentStudentId : seat.assignedStudentId;
+      final liveOccupant = targetUserId != null 
+          ? users.cast<dynamic>().firstWhere((u) => u.id == targetUserId, orElse: () => null) 
           : null;
-      final studentName = seat.currentStudentName ?? liveOccupant?.name ?? 'Someone';
-      final studentPhone = seat.currentStudentPhone ?? liveOccupant?.phone ?? 'N/A';
+      final studentName = seat.isOccupied 
+          ? (seat.currentStudentName ?? 'Someone') 
+          : (seat.assignedStudentName ?? liveOccupant?.name ?? 'Someone');
+      final studentPhone = seat.isOccupied 
+          ? (seat.currentStudentPhone ?? 'N/A') 
+          : (seat.assignedStudentPhone ?? liveOccupant?.phone ?? 'N/A');
       final collegiateId = liveOccupant?.studentId;
       final checkInTimeStr = seat.checkInTime != null
           ? DateFormat('h:mm a').format(seat.checkInTime!)
@@ -952,13 +957,13 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: AppTheme.success.withValues(alpha: 0.1),
+                          color: (seat.isOccupied ? AppTheme.success : AppTheme.textTertiary).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                          'Live Sitting',
+                          seat.isOccupied ? 'Live Sitting' : 'Absent',
                           style: GoogleFonts.inter(
-                            color: AppTheme.success,
+                            color: seat.isOccupied ? AppTheme.success : AppTheme.textSecondary,
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                           ),
@@ -985,6 +990,46 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
               _buildDetailTile(Icons.schedule_rounded, 'Shift', _formatShift(seat.shift)),
               
             const SizedBox(height: 12),
+            if (widget.isAdmin && liveOccupant != null) ...[
+              _ActionButton(
+                icon: Icons.account_circle_rounded,
+                label: 'View Student Profile',
+                color: AppTheme.brandDark,
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentProfileDetailScreen(student: liveOccupant as UserProfile),
+                    ),
+                  );
+                },
+              ),
+              if (seat.isOccupied)
+                _ActionButton(
+                  icon: Icons.logout_rounded,
+                  label: 'Check Out Student',
+                  color: AppTheme.warning,
+                  onTap: () => _performAction(() => repo.checkOut(
+                        seatId: seat.id,
+                        checkedOutByUserId: user!.id,
+                      )),
+                )
+              else
+                _ActionButton(
+                  icon: Icons.login_rounded,
+                  label: 'Check In Student',
+                  color: AppTheme.success,
+                  onTap: () => _performAction(() => repo.checkIn(
+                        seatId: seat.id,
+                        studentId: targetUserId!,
+                        studentName: studentName,
+                        studentPhone: studentPhone,
+                        shift: 'full_day',
+                        checkedInByUserId: user!.id,
+                      )),
+                ),
+            ],
           ],
         ),
       );
@@ -1176,16 +1221,6 @@ class _SeatActionSheetState extends ConsumerState<_SeatActionSheet> {
                         ),
                       );
                     },
-                  ),
-                if (seat.isOccupied)
-                  _ActionButton(
-                    icon: Icons.logout_rounded,
-                    label: 'Force Check Out',
-                    color: AppTheme.warning,
-                    onTap: () => _performAction(() => repo.checkOut(
-                          seatId: seat.id,
-                          checkedOutByUserId: user!.id,
-                        )),
                   ),
                 _ActionButton(
                   icon: Icons.swap_horiz_rounded,
@@ -1640,7 +1675,7 @@ class _ViewToggleBtn extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,
-            color: isActive ? AppTheme.brandColor : Colors.white.withValues(alpha: 0.8),
+            color: isActive ? AppTheme.brandColor : const Color(0xCCFFFFFF),
           ),
         ),
       ),

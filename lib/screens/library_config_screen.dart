@@ -22,6 +22,7 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
   final _feeController = TextEditingController();
   final _cabinFeeController = TextEditingController();
   final _lockerFeeController = TextEditingController();
+  final _upiController = TextEditingController();
   
   Color _selectedColor = AppTheme.brandColor;
   List<FloorPlan> _floors = [];
@@ -47,6 +48,7 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
       _feeController.text = config.monthlyFee.toStringAsFixed(0);
       _cabinFeeController.text = config.monthlyFeeCabin.toStringAsFixed(0);
       _lockerFeeController.text = config.monthlyFeeLocker.toStringAsFixed(0);
+      _upiController.text = config.upiId ?? '';
       _selectedColor = config.brandColor;
       _floors = List.from(config.floors);
       _isInit = true;
@@ -62,6 +64,7 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
     _feeController.dispose();
     _cabinFeeController.dispose();
     _lockerFeeController.dispose();
+    _upiController.dispose();
     super.dispose();
   }
 
@@ -79,6 +82,7 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
       brandColor: _selectedColor,
       floors: _floors,
       libraryId: currentConfig.libraryId,
+      upiId: _upiController.text.trim().isNotEmpty ? _upiController.text.trim() : null,
     );
     try {
       await ref.read(libraryConfigProvider.notifier).updateConfig(newConfig);
@@ -108,11 +112,14 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
     final plansAsync = ref.watch(subscriptionPlansStreamProvider);
     return Scaffold(
       backgroundColor: AppTheme.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(child: _buildHeader()),
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
+      body: Column(
+        children: [
+          _buildHeader(),
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.all(16),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
                 _buildSectionCard(
@@ -141,6 +148,9 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
 
                     _buildLabel('Floor / Area Name'),
                     _buildTextField(_floorController, 'e.g. Main Hall • 2nd Floor'),
+                    const SizedBox(height: 16),
+                    _buildLabel('UPI ID for Fee Collection'),
+                    _buildTextField(_upiController, 'e.g. 1234567890@paytm'),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -170,8 +180,13 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
                       child: OutlinedButton.icon(
                         onPressed: () {
                           setState(() {
+                            final maxIdNum = _floors.map((f) {
+                              final idStr = f.id.replaceFirst('floor_', '');
+                              return int.tryParse(idStr) ?? 0;
+                            }).fold(0, (max, val) => val > max ? val : max);
+
                             _floors.add(FloorPlan(
-                              id: 'floor_${_floors.length + 1}',
+                              id: 'floor_${maxIdNum + 1}',
                               floorName: 'New Floor',
                               rows: 8,
                               cols: 10,
@@ -226,25 +241,16 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
                                         const SizedBox(height: 2),
                                         Row(
                                           children: [
-                                            if (plan.discount > 0) ...[
-                                              Text(
-                                                '₹${plan.price.toStringAsFixed(0)}',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 12,
-                                                  color: AppTheme.textTertiary,
-                                                  decoration: TextDecoration.lineThrough,
-                                                ),
+                                            Text(
+                                              '${plan.durationDays ~/ 30} Month${(plan.durationDays ~/ 30) > 1 ? 's' : ''}',
+                                              style: GoogleFonts.inter(
+                                                fontSize: 12,
+                                                color: AppTheme.textSecondary,
+                                                fontWeight: FontWeight.w600,
                                               ),
-                                              const SizedBox(width: 6),
-                                              Text(
-                                                '₹${plan.effectivePrice.toStringAsFixed(0)}',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 12,
-                                                  color: AppTheme.success,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            if (plan.discount > 0)
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                 decoration: BoxDecoration(
@@ -260,22 +266,6 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
                                                   ),
                                                 ),
                                               ),
-                                            ] else ...[
-                                              Text(
-                                                '₹${plan.price.toStringAsFixed(0)}',
-                                                style: GoogleFonts.inter(
-                                                  fontSize: 12,
-                                                  color: AppTheme.textSecondary,
-                                                ),
-                                              ),
-                                            ],
-                                            Text(
-                                              ' · ${plan.durationDays} Days',
-                                              style: GoogleFonts.inter(
-                                                fontSize: 12,
-                                                color: AppTheme.textSecondary,
-                                              ),
-                                            ),
                                           ],
                                         ),
                                       ],
@@ -400,6 +390,9 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
           ),
         ],
       ),
+    ),
+  ],
+),
     );
   }
 
@@ -724,15 +717,14 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 16,
+            runSpacing: 8,
             children: [
               _buildLegendItem(_selectedColor, Icons.event_seat_rounded, 'Normal'),
-              const SizedBox(width: 16),
               _buildLegendItem(const Color(0xFFF97316), Icons.table_restaurant_rounded, 'Cabin'),
-              const SizedBox(width: 16),
               _buildLegendItem(const Color(0xFF3B82F6), Icons.lock_rounded, 'Locker'),
-              const SizedBox(width: 16),
               _buildLegendItem(AppTheme.border, null, 'Blocked'),
             ],
           ),
@@ -788,8 +780,8 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
 
   void _showAddPlanDialog(BuildContext context, LibraryConfig config) {
     final nameController = TextEditingController();
-    final priceController = TextEditingController();
-    final durationController = TextEditingController(text: '30');
+    final discountController = TextEditingController(text: '0');
+    final durationController = TextEditingController(text: '1');
 
     showDialog(
       context: context,
@@ -803,11 +795,11 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
             _buildLabel('Plan Name'),
             _buildTextField(nameController, 'e.g. Monthly Premium'),
             const SizedBox(height: 12),
-            _buildLabel('Price (₹)'),
-            _buildTextField(priceController, 'e.g. 1200', keyboardType: TextInputType.number),
+            _buildLabel('Discount (₹)'),
+            _buildTextField(discountController, 'e.g. 200', keyboardType: TextInputType.number),
             const SizedBox(height: 12),
-            _buildLabel('Duration (Days)'),
-            _buildTextField(durationController, 'e.g. 30', keyboardType: TextInputType.number),
+            _buildLabel('Duration (Months)'),
+            _buildTextField(durationController, 'e.g. 1', keyboardType: TextInputType.number),
           ],
         ),
         actions: [
@@ -819,11 +811,10 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
             style: ElevatedButton.styleFrom(backgroundColor: _selectedColor, foregroundColor: Colors.white),
             onPressed: () async {
               final name = nameController.text.trim();
-              final price = double.tryParse(priceController.text) ?? 0.0;
-              final discount = 0.0;
-              final duration = int.tryParse(durationController.text) ?? 30;
+              final discount = double.tryParse(discountController.text) ?? 0.0;
+              final durationMonths = int.tryParse(durationController.text) ?? 1;
 
-              if (name.isEmpty || price <= 0) return;
+              if (name.isEmpty || durationMonths <= 0) return;
 
               try {
                 final repo = ref.read(libraryRepositoryProvider);
@@ -831,8 +822,8 @@ class _LibraryConfigScreenState extends ConsumerState<LibraryConfigScreen> {
                   id: '',
                   libraryId: config.libraryId ?? config.id,
                   name: name,
-                  price: price,
-                  durationDays: duration,
+                  price: 0.0,
+                  durationDays: durationMonths * 30,
                   discount: discount,
                 ));
                 if (context.mounted) Navigator.pop(context);

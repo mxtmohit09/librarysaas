@@ -54,6 +54,20 @@ class _StudentDashboardScreenState extends ConsumerState<StudentDashboardScreen>
 
     return Scaffold(
       backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout_rounded, color: AppTheme.textSecondary),
+            tooltip: 'Logout',
+            onPressed: () {
+              ref.read(libraryRepositoryProvider).logout();
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: seatsAsync.when(
         loading: () => const Center(child: CircularProgressIndicator(color: AppTheme.brandColor)),
         error: (e, _) => Center(child: Text('Error: $e')),

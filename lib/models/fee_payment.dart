@@ -8,6 +8,8 @@ class FeePayment {
   final DateTime paidDate;
   final String collectedBy;
 
+  final DateTime? requestedAt;
+
   FeePayment({
     required this.id,
     required this.libraryId,
@@ -17,6 +19,7 @@ class FeePayment {
     this.planName,
     required this.paidDate,
     required this.collectedBy,
+    this.requestedAt,
   });
 
   factory FeePayment.fromJson(Map<String, dynamic> json) {
@@ -27,8 +30,9 @@ class FeePayment {
       studentName: json['student_name'] as String,
       amount: (json['amount'] as num).toDouble(),
       planName: json['plan_name'] as String?,
-      paidDate: DateTime.parse(json['paid_date'] as String),
+      paidDate: DateTime.parse(json['paid_date'] as String).toLocal(),
       collectedBy: json['collected_by'] as String? ?? 'Admin',
+      requestedAt: json['requested_at'] != null ? DateTime.parse(json['requested_at'] as String).toLocal() : null,
     );
   }
 
@@ -42,6 +46,7 @@ class FeePayment {
       'plan_name': planName,
       'paid_date': paidDate.toIso8601String(),
       'collected_by': collectedBy,
+      if (requestedAt != null) 'requested_at': requestedAt!.toIso8601String(),
     };
   }
 }

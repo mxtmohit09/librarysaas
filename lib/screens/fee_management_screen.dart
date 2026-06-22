@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
+
 import '../providers/providers.dart';
 import '../theme/app_theme.dart';
 import '../models/user_profile.dart';
 import '../models/subscription_plan.dart';
 import '../models/seat.dart';
 import 'student_profile_detail_screen.dart';
+import 'pending_verifications_screen.dart';
 
 class FeeManagementScreen extends ConsumerStatefulWidget {
   const FeeManagementScreen({super.key});
@@ -16,28 +17,16 @@ class FeeManagementScreen extends ConsumerStatefulWidget {
   ConsumerState<FeeManagementScreen> createState() => _FeeManagementScreenState();
 }
 
-class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with SingleTickerProviderStateMixin {
+class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> {
   String _searchQuery = '';
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 3, vsync: this);
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
+  String? _selectedPlanId;
+  int _selectedTabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
     final usersAsync = ref.watch(usersStreamProvider);
+    final plansAsync = ref.watch(subscriptionPlansStreamProvider);
+    final plans = plansAsync.value ?? [];
 
     return Scaffold(
       backgroundColor: AppTheme.background,
@@ -46,25 +35,44 @@ class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with 
         error: (e, _) => Center(child: Text('Error: $e')),
         data: (users) {
           final allStudents = users.where((u) => u.role == 'student').toList();
-          final paidStudents = allStudents.where((u) => u.feesStatus == 'paid').toList();
-          final dueStudents = allStudents.where((u) => u.feesStatus != 'paid').toList();
 
           final filtered = allStudents.where((u) {
+            if (_selectedPlanId != null && u.subscriptionPlanId != _selectedPlanId) return false;
+
             final matchesSearch = _searchQuery.isEmpty ||
                 u.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                 u.phone.contains(_searchQuery) ||
                 (u.studentId != null && u.studentId!.toLowerCase().contains(_searchQuery.toLowerCase()));
             
             if (!matchesSearch) return false;
-            if (_tabController.index == 1) return u.feesStatus == 'paid';
-            if (_tabController.index == 2) return u.feesStatus != 'paid';
+            if (_selectedTabIndex == 1) {
+              return u.feesStatus == 'paid' && !u.isInactive;
+            }
+            if (_selectedTabIndex == 2) {
+              return u.feesStatus != 'paid' || u.isInactive;
+            }
+            if (_selectedTabIndex == 3) {
+              if (u.feesStatus != 'paid' || u.membershipExpiryDate == null) return false;
+              final daysLeft = u.membershipExpiryDate!.difference(DateTime.now()).inDays;
+              return daysLeft >= 0 && daysLeft <= 7;
+            }
             return true;
           }).toList();
+
+          final totalCount = allStudents.where((u) => _selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId).length;
+          final paidCount = allStudents.where((u) => (_selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId) && u.feesStatus == 'paid' && !u.isInactive).length;
+          final dueCount = allStudents.where((u) => (_selectedPlanId == null || u.subscriptionPlanId == _selectedPlanId) && (u.feesStatus != 'paid' || u.isInactive)).length;
+          final expiringSoonCount = allStudents.where((u) {
+            if (_selectedPlanId != null && u.subscriptionPlanId != _selectedPlanId) return false;
+            if (u.feesStatus != 'paid' || u.membershipExpiryDate == null) return false;
+            final daysLeft = u.membershipExpiryDate!.difference(DateTime.now()).inDays;
+            return daysLeft >= 0 && daysLeft <= 7;
+          }).length;
 
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
-                child: _buildHeader(allStudents.length, paidStudents.length, dueStudents.length),
+                child: _buildHeader(totalCount, paidCount, dueCount, expiringSoonCount, plans),
               ),
               SliverPadding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -98,7 +106,13 @@ class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with 
     );
   }
 
-  Widget _buildHeader(int total, int paid, int due) {
+  Widget _buildHeader(
+    int totalCount,
+    int paidCount,
+    int dueCount,
+    int expiringSoonCount,
+    List<SubscriptionPlan> plans,
+  ) {
     return Container(
       decoration: const BoxDecoration(color: AppTheme.brandDark),
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -107,19 +121,18 @@ class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with 
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Fee Management',
-                style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
-              ),
-              const SizedBox(height: 12),
-              // Stats Row
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  _buildStatChip('Total', total.toString(), Icons.people_alt_rounded),
-                  const SizedBox(width: 8),
-                  _buildStatChip('Paid', paid.toString(), Icons.check_circle_rounded),
-                  const SizedBox(width: 8),
-                  _buildStatChip('Due', due.toString(), Icons.warning_rounded),
+                  Text(
+                    'Fee Management',
+                    style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PendingVerificationsScreen())),
+                    icon: const Icon(Icons.verified_user_outlined, color: Colors.white),
+                    tooltip: 'Pending Verifications',
+                  ),
                 ],
               ),
               const SizedBox(height: 20),
@@ -145,24 +158,47 @@ class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with 
                   style: GoogleFonts.inter(fontSize: 14),
                 ),
               ),
-              const SizedBox(height: 0),
-              // Tabs
-              TabBar(
-                controller: _tabController,
-                isScrollable: true,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white.withValues(alpha: 0.6),
-                indicatorColor: Colors.white,
-                indicatorWeight: 3,
-                dividerColor: Colors.white.withValues(alpha: 0.2),
-                tabAlignment: TabAlignment.start,
-                labelStyle: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 14),
-                unselectedLabelStyle: GoogleFonts.inter(fontWeight: FontWeight.w500, fontSize: 14),
-                tabs: const [
-                  Tab(text: 'All Students'),
-                  Tab(text: 'Paid'),
-                  Tab(text: 'Due'),
-                ],
+              const SizedBox(height: 12),
+
+
+
+              // Category Filter Chips
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Row(
+                    children: [
+                      _FilterChip(
+                        label: 'All ($totalCount)',
+                        value: 0,
+                        current: _selectedTabIndex,
+                        onTap: (val) => setState(() => _selectedTabIndex = val),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChip(
+                        label: 'Paid ($paidCount)',
+                        value: 1,
+                        current: _selectedTabIndex,
+                        onTap: (val) => setState(() => _selectedTabIndex = val),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChip(
+                        label: 'Due ($dueCount)',
+                        value: 2,
+                        current: _selectedTabIndex,
+                        onTap: (val) => setState(() => _selectedTabIndex = val),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChip(
+                        label: 'Expiring ($expiringSoonCount)',
+                        value: 3,
+                        current: _selectedTabIndex,
+                        onTap: (val) => setState(() => _selectedTabIndex = val),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),
@@ -171,27 +207,6 @@ class _FeeManagementScreenState extends ConsumerState<FeeManagementScreen> with 
     );
   }
 
-  Widget _buildStatChip(String title, String value, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(
-            '$title: $value',
-            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.white),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _FeeStudentCard extends ConsumerWidget {
@@ -352,14 +367,7 @@ class _FeeStudentCard extends ConsumerWidget {
     );
   }
 
-  void _showCollectionSheet(BuildContext context, WidgetRef ref) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _FeeCollectionSheet(student: student),
-    );
-  }
+
 }
 
 class _FeeCollectionSheet extends ConsumerStatefulWidget {
@@ -415,7 +423,7 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
       _selectedPlan = studentPlan;
     }
 
-    _defaultFee = _selectedPlan != null ? _selectedPlan!.effectivePrice : baseMonthlyPrice;
+    _defaultFee = _selectedPlan != null ? _selectedPlan!.getDynamicPrice(baseMonthlyPrice) : baseMonthlyPrice;
         
     if (_amountController.text.isEmpty && _defaultFee > 0) {
       _amountController.text = _defaultFee.toStringAsFixed(0);
@@ -462,10 +470,11 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
               runSpacing: 8,
               children: plans.map((plan) {
                 final isSelected = _selectedPlan?.id == plan.id;
+                final dynamicPrice = plan.getDynamicPrice(baseMonthlyPrice);
                 return ChoiceChip(
                   label: Text(plan.discount > 0 
-                      ? '${plan.name} (₹${plan.effectivePrice.toStringAsFixed(0)} · ₹${plan.discount.toStringAsFixed(0)} off)' 
-                      : '${plan.name} (₹${plan.price.toStringAsFixed(0)})'),
+                      ? '${plan.name} (₹${dynamicPrice.toStringAsFixed(0)} · ₹${plan.discount.toStringAsFixed(0)} off)' 
+                      : '${plan.name} (₹${dynamicPrice.toStringAsFixed(0)})'),
                   selected: isSelected,
                   showCheckmark: false,
                   labelStyle: GoogleFonts.inter(
@@ -481,7 +490,7 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
                     if (selected) {
                       setState(() {
                         _selectedPlan = plan;
-                        _amountController.text = plan.effectivePrice.toStringAsFixed(0);
+                        _amountController.text = dynamicPrice.toStringAsFixed(0);
                       });
                     }
                   },
@@ -548,12 +557,6 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
     final repo = ref.read(libraryRepositoryProvider);
     final adminId = ref.read(authProvider)?.id ?? '';
     final config = ref.read(libraryConfigProvider);
-    final plans = ref.read(subscriptionPlansStreamProvider).value ?? [];
-    
-    final studentPlan = plans.firstWhere(
-      (p) => p.id == widget.student.subscriptionPlanId,
-      orElse: () => SubscriptionPlan(id: '', libraryId: '', name: '', price: 0, durationDays: 30),
-    );
 
     final seats = ref.read(seatsStreamProvider).value ?? [];
     final studentSeat = seats.cast<Seat?>().firstWhere(
@@ -578,8 +581,9 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
       if (mounted) {
         Navigator.pop(context);
         
-        final daysAdded = (_selectedPlan != null && _selectedPlan!.effectivePrice > 0)
-            ? ((amountPaid / _selectedPlan!.effectivePrice) * _selectedPlan!.durationDays).round()
+        final planPrice = _selectedPlan!.getDynamicPrice(baseMonthlyPrice);
+        final daysAdded = (_selectedPlan != null && planPrice > 0)
+            ? ((amountPaid / planPrice) * _selectedPlan!.durationDays).round()
             : (baseMonthlyPrice > 0 ? ((amountPaid / baseMonthlyPrice) * 30).round() : 30);
             
         ScaffoldMessenger.of(context).showSnackBar(
@@ -597,3 +601,45 @@ class _FeeCollectionSheetState extends ConsumerState<_FeeCollectionSheet> {
     }
   }
 }
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final int value;
+  final int current;
+  final ValueChanged<int> onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.value,
+    required this.current,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isActive = current == value;
+    return GestureDetector(
+      onTap: () => onTap(value),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : const Color(0x1AFFFFFF),
+          borderRadius: BorderRadius.circular(AppTheme.radiusFull),
+          border: Border.all(
+            color: isActive ? Colors.white : const Color(0x26FFFFFF),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: isActive ? AppTheme.brandColor : const Color(0xCCFFFFFF),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_profile.dart';
@@ -8,6 +7,7 @@ import '../models/check_in_log.dart';
 import '../models/library_config.dart';
 import '../models/subscription_plan.dart';
 import '../models/fee_payment.dart';
+import '../models/payment_request.dart';
 import '../repositories/library_repository.dart';
 import '../repositories/supabase_library_repository.dart';
 
@@ -182,5 +182,11 @@ class HomeTabController extends Notifier<int> {
 
 final homeTabControllerProvider = NotifierProvider<HomeTabController, int>(() {
   return HomeTabController();
+});
+
+final paymentRequestsStreamProvider = StreamProvider<List<PaymentRequest>>((ref) {
+  ref.watch(authProvider); // Rebuild when user changes
+  final repo = ref.watch(libraryRepositoryProvider);
+  return repo.watchPaymentRequests();
 });
 

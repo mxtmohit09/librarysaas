@@ -109,7 +109,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: const Color(0x33FFFFFF),
                     borderRadius: BorderRadius.circular(AppTheme.radiusSm),
                   ),
                   child: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 18),
@@ -133,7 +133,7 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
                       'Pick an empty seat to assign to the student',
                       style: GoogleFonts.inter(
                         fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.8),
+                        color: const Color(0xCCFFFFFF),
                       ),
                     ),
                   ],
@@ -157,9 +157,9 @@ class _SeatSelectionScreenState extends ConsumerState<SeatSelectionScreen> {
                         duration: const Duration(milliseconds: 200),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? Colors.white : Colors.white.withValues(alpha: 0.15),
+                          color: isSelected ? Colors.white : const Color(0x26FFFFFF),
                           borderRadius: BorderRadius.circular(AppTheme.radiusFull),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                          border: Border.all(color: const Color(0x4DFFFFFF)),
                         ),
                         child: Text(
                           f.floorName,

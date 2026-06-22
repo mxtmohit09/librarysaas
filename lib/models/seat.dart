@@ -57,7 +57,7 @@ class Seat {
       currentStudentName: json['current_student_name'] as String?,
       currentStudentPhone: json['current_student_phone'] as String?,
       checkInTime: json['check_in_time'] != null 
-          ? DateTime.parse(json['check_in_time'] as String) 
+          ? DateTime.parse(json['check_in_time'] as String).toLocal() 
           : null,
       shift: json['shift'] as String?,
       feesStatus: json['fees_status'] as String?,
@@ -80,7 +80,7 @@ class Seat {
       'current_student_id': currentStudentId,
       'current_student_name': currentStudentName,
       'current_student_phone': currentStudentPhone,
-      'check_in_time': checkInTime?.toIso8601String(),
+      'check_in_time': checkInTime?.toUtc().toIso8601String(),
       'shift': shift,
       'fees_status': feesStatus,
       'library_id': libraryId,

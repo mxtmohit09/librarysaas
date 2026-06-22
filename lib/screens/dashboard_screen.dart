@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import '../models/check_in_log.dart';
 import '../models/library_config.dart';
 import '../models/user_profile.dart';
-import 'fee_management_screen.dart';
+
 import 'student_profile_detail_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -23,7 +23,9 @@ class DashboardScreen extends ConsumerWidget {
 
     final seats = seatsAsync.value ?? [];
     final logs = logsAsync.value ?? [];
-    final users = usersAsync.value ?? [];
+    final usersRaw = usersAsync.value ?? [];
+
+    final users = usersRaw.where((u) => !u.isInactive).toList();
 
     final activeSeats = seats.where((s) => !s.isBlocked).toList();
     final activeSeatsCount = activeSeats.length;
@@ -47,6 +49,25 @@ class DashboardScreen extends ConsumerWidget {
       final daysDiff = u.membershipExpiryDate!.difference(now).inDays;
       return daysDiff >= 0 && daysDiff <= 7;
     }).length;
+
+    final newEnrollmentsThisMonth = users.where((u) {
+      if (u.role != 'student') return false;
+      return u.joinedDate.month == now.month && u.joinedDate.year == now.year && u.feesStatus == 'paid';
+    }).length;
+
+    int avgDailyAttendance = 0;
+    if (logs.isNotEmpty) {
+      final Map<String, Set<String>> dailyAttendees = {};
+      for (var log in logs) {
+        final dateKey = DateFormat('yyyy-MM-dd').format(log.checkInTime);
+        dailyAttendees.putIfAbsent(dateKey, () => <String>{});
+        dailyAttendees[dateKey]!.add(log.studentId);
+      }
+      if (dailyAttendees.isNotEmpty) {
+        final totalAttendance = dailyAttendees.values.fold<int>(0, (sum, set) => sum + set.length);
+        avgDailyAttendance = (totalAttendance / dailyAttendees.length).round();
+      }
+    }
 
     final initials = user != null
         ? user.name.split(' ').take(2).map((w) => w.isNotEmpty ? w[0] : '').join()
@@ -147,6 +168,32 @@ class DashboardScreen extends ConsumerWidget {
                           icon: Icons.today_rounded,
                           color: AppTheme.brandColor,
                           lightColor: AppTheme.brandLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatCard(
+                          label: 'Avg Attendance',
+                          value: avgDailyAttendance.toString(),
+                          sub: 'Students / day',
+                          icon: Icons.groups_rounded,
+                          color: const Color(0xFF8B5CF6),
+                          lightColor: const Color(0xFFEDE9FE),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _StatCard(
+                          label: 'New Enrollments',
+                          value: newEnrollmentsThisMonth.toString(),
+                          sub: 'This month',
+                          icon: Icons.person_add_rounded,
+                          color: const Color(0xFF10B981),
+                          lightColor: const Color(0xFFD1FAE5),
                         ),
                       ),
                     ],
@@ -633,7 +680,7 @@ class _LiveFeedSection extends StatelessWidget {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: logs.length,
-              separatorBuilder: (_, __) => const Divider(height: 1, color: AppTheme.border),
+              separatorBuilder: (context, index) => const Divider(height: 1, color: AppTheme.border),
               itemBuilder: (ctx, i) => _FeedItem(log: logs[i]),
             ),
         ],

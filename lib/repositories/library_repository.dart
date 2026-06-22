@@ -4,6 +4,7 @@ import '../models/check_in_log.dart';
 import '../models/library_config.dart';
 import '../models/subscription_plan.dart';
 import '../models/fee_payment.dart';
+import '../models/payment_request.dart';
 
 abstract class LibraryRepository {
   Future<UserProfile?> login(String email, String password);
@@ -61,13 +62,15 @@ abstract class LibraryRepository {
   Future<void> checkoutAll(String adminUserId);
 
   Future<void> toggleFeesStatus(String studentId, String adminUserId);
-  Future<void> collectFee(String studentId, String adminUserId, double amountPaid, double monthlyFee, {String? newPlanId, String? newPlanName});
+  Future<void> collectFee(String studentId, String adminUserId, double amountPaid, double monthlyFee, {String? newPlanId, String? newPlanName, DateTime? requestedAt});
   Future<void> toggleSeatBlocked(String seatId, String adminUserId);
   Future<void> sendNotification(String studentId, String message);
+  Future<void> sendNotificationToAdmins(String libraryId, String message);
   Future<void> clearNotifications(String studentId);
   Future<void> approveStudent(String studentId, {double feeAmount = 0, bool markPaid = true, String? seatId, String? subscriptionPlanId, String? subscriptionPlanName});
   Future<void> rejectStudent(String studentId);
-  Future<void> addOfflineStudent({required String name, required String phone, required String adminLibraryId, String? address, String? subscriptionPlanId, String? subscriptionPlanName, String? seatId, double? feeAmountPaid});
+  Future<Map<String, String>> addOfflineStudent({required String name, required String phone, required String adminLibraryId, required DateTime dob, required String libraryName, String? address, String? subscriptionPlanId, String? subscriptionPlanName, String? seatId, double? feeAmountPaid});
+  Future<String> regeneratePassword(String studentId, String studentName);
   Future<void> deleteStudent(String studentId);
   
   Stream<List<SubscriptionPlan>> watchSubscriptionPlans();
@@ -78,6 +81,12 @@ abstract class LibraryRepository {
   Stream<List<UserProfile>> watchUsers();
   Stream<LibraryConfig> watchLibraryConfig();
   Stream<List<FeePayment>> watchFeePayments(String studentId);
+
+  // ── Payment Requests ──
+  Future<void> submitPaymentRequest(String studentId, String studentName, String? planId, String? planName, double amount, dynamic imageFile, String fileName);
+  Stream<List<PaymentRequest>> watchPaymentRequests();
+  Future<void> approvePaymentRequest(PaymentRequest req, String adminUserId, double baseMonthlyPrice);
+  Future<void> rejectPaymentRequest(PaymentRequest req);
 
   Future<void> updateStudentProfile({
     required String studentId,

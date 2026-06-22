@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import '../models/user_profile.dart';
 import '../models/seat.dart';
 import '../models/subscription_plan.dart';
-import '../models/fee_payment.dart';
+
 import '../providers/providers.dart';
 import 'attendance_history_screen.dart';
 import 'seat_selection_screen.dart';
@@ -92,6 +92,11 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
         actions: [
           if (isAdmin) ...[
             IconButton(
+              icon: const Icon(Icons.password_rounded, color: AppTheme.brandDark),
+              onPressed: () => _confirmRegeneratePassword(),
+              tooltip: 'Regenerate Password',
+            ),
+            IconButton(
               icon: const Icon(Icons.edit_rounded, color: AppTheme.brandDark),
               onPressed: () => _showEditProfileDialog(),
               tooltip: 'Edit Profile',
@@ -163,37 +168,26 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
                               style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.brandDark),
                             ),
                           ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.phone_rounded, size: 14, color: AppTheme.textTertiary),
-                            const SizedBox(width: 6),
-                            Text(
-                              _currentStudent.phone,
-                              style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary, fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
-                        if (_currentStudent.address != null && _currentStudent.address!.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                        const SizedBox(height: 20),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceVariant.withValues(alpha: 0.5),
+                            borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                            border: Border.all(color: AppTheme.border.withValues(alpha: 0.4)),
+                          ),
+                          child: Column(
                             children: [
-                              const Icon(Icons.location_on_rounded, size: 14, color: AppTheme.textTertiary),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  _currentStudent.address!,
-                                  style: GoogleFonts.inter(fontSize: 13, color: AppTheme.textSecondary),
-                                  textAlign: TextAlign.center,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                              _buildInfoRow(Icons.phone_rounded, 'Phone', _currentStudent.phone),
+                              const Divider(height: 16, color: AppTheme.border),
+                              _buildInfoRow(Icons.mail_rounded, 'Email', _currentStudent.email),
+                              if (_currentStudent.address != null && _currentStudent.address!.isNotEmpty) ...[
+                                const Divider(height: 16, color: AppTheme.border),
+                                _buildInfoRow(Icons.location_on_rounded, 'Address', _currentStudent.address!),
+                              ],
                             ],
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
@@ -638,7 +632,7 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
               ),
             ),
             error: (err, _) {
-              print('Error loading fee history: $err');
+              debugPrint('Error loading fee history: $err');
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
@@ -694,7 +688,9 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '$formattedDate • By ${payment.collectedBy}',
+                                payment.requestedAt != null
+                                    ? 'Req: ${DateFormat('dd MMM yyyy, h:mm a').format(payment.requestedAt!)}\nAppr: $formattedDate • By ${payment.collectedBy}'
+                                    : '$formattedDate • By ${payment.collectedBy}',
                                 style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary),
                               ),
                             ],
@@ -752,16 +748,7 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
     }
   }
 
-  Future<void> _toggleFeesStatus(String adminId) async {
-    final repo = ref.read(libraryRepositoryProvider);
-    final newStatus = _currentStudent.feesStatus == 'paid' ? 'due' : 'paid';
-    await _performAction(() => repo.toggleFeesStatus(_currentStudent.id, adminId));
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Student marked as ${newStatus.toUpperCase()}')),
-      );
-    }
-  }
+
 
   void _showFeeCollectedDialog(BuildContext context, String studentName, double amount, int daysAdded) {
     showDialog(
@@ -852,7 +839,7 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
     if (result != null && mounted) {
       final double amountPaid = result['amountPaid'];
       final int daysAdded = result['daysAdded'];
-      _showFeeCollectedDialog(this.context, _currentStudent.name, amountPaid, daysAdded);
+      _showFeeCollectedDialog(context, _currentStudent.name, amountPaid, daysAdded);
     }
   }
 
@@ -903,7 +890,6 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
     // Show swap dialog
     final repo = ref.read(libraryRepositoryProvider);
     final seats = ref.read(seatsStreamProvider).value ?? [];
-    final users = ref.read(usersStreamProvider).value ?? [];
     final otherAssigned = seats.where((s) => s.isAssigned && s.id != seat.id).toList();
 
     showModalBottomSheet(
@@ -1028,6 +1014,37 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
     );
   }
 
+  Widget _buildInfoRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: AppTheme.brandColor),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.textTertiary,
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary,
+            ),
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildFieldLabel(String label) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
@@ -1084,6 +1101,115 @@ class _StudentProfileDetailScreenState extends ConsumerState<StudentProfileDetai
           );
         }
       });
+    }
+  }
+
+  // ── REGENERATE PASSWORD OPERATION ──
+
+  Future<void> _confirmRegeneratePassword() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Regenerate Password', style: GoogleFonts.inter(fontWeight: FontWeight.bold)),
+        content: Text(
+          'Are you sure you want to generate a new password for ${_currentStudent.name}? '
+          'This will immediately revoke their current password and force them to set a new one on their next login.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.brandColor, foregroundColor: Colors.white),
+            child: const Text('Generate New Password'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm == true) {
+      await _regeneratePassword();
+    }
+  }
+
+  Future<void> _regeneratePassword() async {
+    setState(() => _isLoading = true);
+    try {
+      final repo = ref.read(libraryRepositoryProvider);
+      final newPassword = await repo.regeneratePassword(_currentStudent.id, _currentStudent.name);
+      
+      if (mounted) {
+        showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusLg)),
+            backgroundColor: AppTheme.surface,
+            icon: const Icon(Icons.password_rounded, color: AppTheme.success, size: 48),
+            title: Text(
+              'Password Regenerated',
+              style: GoogleFonts.inter(fontWeight: FontWeight.w800, fontSize: 18, color: AppTheme.textPrimary),
+              textAlign: TextAlign.center,
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'A new secure password has been generated for ${_currentStudent.name}.',
+                  style: GoogleFonts.inter(fontSize: 14, color: AppTheme.textSecondary),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceVariant,
+                    borderRadius: BorderRadius.circular(AppTheme.radiusMd),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text('New Password:', style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 13, color: AppTheme.textPrimary)),
+                      const SizedBox(height: 8),
+                      SelectableText(
+                        newPassword,
+                        style: GoogleFonts.inter(fontSize: 20, color: AppTheme.brandColor, fontWeight: FontWeight.w800, letterSpacing: 1),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Please share this password securely. They will be required to change it upon login.',
+                  style: GoogleFonts.inter(fontSize: 11, color: AppTheme.textTertiary, fontStyle: FontStyle.italic),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+            actions: [
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.brandColor,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppTheme.radiusMd)),
+                  ),
+                  child: const Text('OK'),
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to regenerate password: $e'), backgroundColor: AppTheme.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 }
